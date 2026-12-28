@@ -28,6 +28,6 @@ jobs:
             -v "$RUNNER_TEMP/worker-data:/data" -e SAUXI_ACCESS_TOKEN \
             -e RAILWAY_SERVICE_ID=test -e RAILWAY_VOLUME_MOUNT_PATH=/data \
             -e SAUXI_WEB_ORIGIN=https://studio.example.invalid sauxi-worker
-          curl --retry 10 --retry-connrefused --fail http://127.0.0.1:8080/health
+          curl --retry 10 --retry-delay 1 --retry-all-errors --max-time 3 --fail http://127.0.0.1:8080/health || { docker logs studio; exit 1; }
           test "$(stat -c %u "$RUNNER_TEMP/worker-data")" = 1000
           docker stop studio
