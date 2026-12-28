@@ -41,7 +41,7 @@ Reference images and videos are sent to the provider selected by the user only a
 
 ## Provider behavior
 
-- Image generation defaults to Siray Seedream 5.0 Pro Spicy.
+- Image generation defaults to Siray Seedream 5.0 Pro Spicy; the UI also offers ByteDance Seedream 5.5 t2i Spicy (`bytedance/seedream-5.5-t2i-spicy`) for lower-cost text-to-image jobs. The 5.5 t2i choice uses the locally built prompt and does not send reference images to the provider.
 - Video generation supports the Siray models shown in Video Studio.
 - OpenAI image and frame analysis is optional and defaults to the lower-cost Standard mode.
 - Paid generation requires an intentional button action and confirmation in the app.
@@ -54,4 +54,3 @@ npm test
 ```
 
 The release ZIP is built from committed Git files, so runtime folders, API keys, dependencies, logs, saved results, and downloaded tools are excluded.
-

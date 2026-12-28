@@ -1,6 +1,9 @@
 @echo off
 cd /d "%~dp0"
-echo Starting Sauxi.ai. Open http://127.0.0.1:4318 in your browser.
-echo Keep this window open while generating images and videos.
-node server.mjs
-pause
+if not defined AVATAR_STUDIO_PORT set AVATAR_STUDIO_PORT=4318
+node sauxi.mjs start
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+start "" "http://127.0.0.1:%AVATAR_STUDIO_PORT%/studio"

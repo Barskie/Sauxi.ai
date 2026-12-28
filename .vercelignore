@@ -1,0 +1,16 @@
+**/.env*
+.runtime
+**/*.pem
+**/*.key
+**/*.pfx
+*.log
+saved-results*
+data
+node_modules
+tools
+dist
+web-dist
+secrets
+.git
+.vercel
+*.zip

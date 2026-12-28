@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!server.mjs
+!worker.mjs
+!video.mjs
+!library.mjs
+!social-video.mjs
+!image-import.mjs
+!job-queue.mjs
+!siray-video.json

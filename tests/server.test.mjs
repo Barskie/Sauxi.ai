@@ -26,6 +26,14 @@ test('image generation keeps Image 2 as direction and adds same-avatar views aft
  assert.throws(()=>validateInput({...request,identityExtras:[{name:'bad.png',data:'data:image/png;base64,aGVsbG8='}]}),/invalid file contents/);
 });
 
+test('Seedream 5.5 t2i submits a prompt-only Siray payload',()=>{
+ const payload=sirayPayload({...body,provider:'siray55'},'Create a cinematic portrait.');
+ assert.equal(payload.model,'bytedance/seedream-5.5-t2i-spicy');
+ assert.equal(payload.size,'1776x2368');
+ assert.equal(payload.output_format,'png');
+ assert.equal(payload.images,undefined);
+});
+
 test('local reads and prompt-only jobs never generate images, and a repeated request ID reuses its job',async()=>{
  const calls=[];const server=createStudio({initialKey:'test-key',fetcher:async(url,options)=>{calls.push({url,options});return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'Prompt only.'}]}]})}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
@@ -52,10 +60,12 @@ test('three image jobs may run together and the fourth waits for capacity',async
  try{const html=await(await fetch(base)).text();const token=html.match(/const studioToken='([^']+)'/)[1];const headers={'X-Studio-Token':token,'Content-Type':'application/json'};
   const submit=()=>fetch(base+'/api/jobs',{method:'POST',headers,body:JSON.stringify({...body,action:'analyze'})});
   const responses=await Promise.all([submit(),submit(),submit()]);assert.ok(responses.every(response=>response.status===202));
-  assert.equal((await submit()).status,409);
-  const jobs=await(await fetch(base+'/api/jobs',{headers})).json();assert.equal(jobs.length,3);assert.ok(jobs.every(job=>job.status==='running'));
+  const fourth=await submit();assert.equal(fourth.status,202);
+  const queued=await fourth.json();assert.equal(queued.status,'queued');
+  const jobs=await(await fetch(base+'/api/jobs',{headers})).json();assert.equal(jobs.length,4);assert.equal(jobs.filter(job=>job.status==='running').length,3);
   release();
   for(let i=0;i<30;i++){const current=await(await fetch(base+'/api/jobs',{headers})).json();if(current.every(job=>job.status==='done'))break;await new Promise(r=>setTimeout(r,10))}
+  assert.equal((await(await fetch(base+'/api/jobs/'+queued.id,{headers})).json()).status,'done');
   assert.equal((await submit()).status,202);
  }finally{release();await new Promise(resolve=>server.close(resolve))}
 });

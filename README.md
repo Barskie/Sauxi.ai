@@ -1,5 +1,9 @@
 # Sauxi.ai
 
+Use [Studio](WORKSPACE.md) for the unified avatar and video workflow. Choose **Character style** for anime, 2D cartoon or 3D cartoon direction. The original style keeps the existing prompts.
+
+For mobile installation, hosting and automatic GitHub deployments, read the [Vercel deployment guide](DEPLOYMENT.md). The web client requires an authenticated media worker.
+
 ## Download
 
 GitHub Releases provide the versioned `Sauxi.ai-vX.Y.Z.zip` package. The archive contains committed source only and excludes API keys, dependencies, runtime files, saved results, logs, and downloaded tools. See [GROK.md](GROK.md) for a concise machine-readable integration guide.
@@ -14,7 +18,7 @@ The HTML file on its own can manage references, but AI generation requires the r
 
 ## Generate
 
-1. Connect your Siray API key and leave **Siray · Seedream 5.0 Pro Spicy** selected. OpenAI is optional.
+1. Connect your Siray API key and choose **Siray · Seedream 5.0 Pro Spicy** for identity-preserving edits, or **ByteDance · Seedream 5.5 t2i Spicy** for lower-cost text-to-image generation. OpenAI is optional.
 2. Drop the avatar face or character sheet into **Image 1**, and the pose/scene image into **Image 2**.
    You can also paste a direct public HTTPS PNG/JPG/WebP image address into either slot and click **Import image URL**, or drag the link onto the image area. The app saves an actual copy in its local project; **Download copy** saves that source image to your computer. A Pinterest/Instagram post page is not itself an image address; open the image and copy its image address. Imports are limited to 20 MB.
 3. Choose what to copy from Image 2 and add any optional identity or direction notes.
@@ -52,4 +56,3 @@ Video API references: [Siray Wan 3.0](https://blog.siray.ai/wan-3-0-uncensored-v
 - https://developers.openai.com/api/reference/resources/images/methods/edit
 - https://blog.siray.ai/seedream-4-5-spicy-vs-5-0-pro-spicy/
 - https://docs.siray.ai/api-reference/task-status-image
-

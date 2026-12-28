@@ -22,4 +22,3 @@ $size = (Get-Item -LiteralPath $archivePath).Length
 Write-Host "Created $archivePath"
 Write-Host "Bytes: $size"
 Write-Host "SHA256: $hash"
-

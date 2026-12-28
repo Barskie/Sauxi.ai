@@ -8,4 +8,11 @@ saved-results*/
 .env.*
 *.local
 Sauxi.ai preview.png
-
+.vercel/
+.env
+*.pem
+*.key
+*.pfx
+secrets/
+data/
+web-dist/

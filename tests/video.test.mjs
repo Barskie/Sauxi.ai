@@ -43,10 +43,14 @@ test('two video jobs may run together and both remain in the job list',async()=>
  },pollDelay:0});
  try{const request={...render,provider:'wan',videoUrl:''};const a=controller.create(request),b=controller.create(request);
   assert.equal(controller.list().length,2);assert.equal(controller.list()[0].status,'running');
-  assert.throws(()=>controller.create(request),/Two video jobs/);
+  const queued={...request,requestId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'};
+  const c=controller.create(queued);
+  assert.equal(controller.get(c.id).status,'queued');
+  assert.equal(controller.create(queued).id,c.id);
   release();for(let i=0;i<50;i++){if(controller.list().every(job=>job.status==='done'))break;await new Promise(r=>setTimeout(r,10))}
   assert.equal(controller.get(a.id).status,'done');assert.equal(controller.get(b.id).status,'done');
-  assert.equal(controller.list().length,2);
+  assert.equal(controller.get(c.id).status,'done');
+  assert.equal(controller.list().length,3);
  }finally{release()}
 });
 
@@ -65,9 +69,32 @@ test('Wan sends ordered same-person identity views with a clear primary referenc
  assert.match(finalVideoPrompt(request),/Images 2–3 are additional views of that same person/);
  assert.match(finalVideoPrompt(request),/video supplies motion/);
  assert.doesNotThrow(()=>validateVideoJob({...request,provider:'wan-prime'}));
- assert.throws(()=>validateVideoJob({...request,provider:'seedance-2.5'}),/currently available with Wan/);
+ const seedance={...request,provider:'seedance-2.5'};
+ assert.doesNotThrow(()=>validateVideoJob(seedance));
+ assert.deepEqual(sirayVideoPayload(seedance,seedance.prompt).images,[avatar,avatar,avatar]);
  assert.throws(()=>validateVideoJob({...request,identityReferences:Array(10).fill(avatar)}),/no more than nine/);
  assert.throws(()=>validateVideoJob({...request,identityReferences:['data:image/jpeg;base64,AAAA']}),/contents are invalid/);
+});
+
+test('every Spicy video entry accepts the right media and routes it to its own endpoint model',()=>{
+ const ids=new Set();
+ for(const [provider,m] of Object.entries(SIRAY_VIDEO_MODELS)){
+  assert.match(m.id,/-spicy/);
+  assert.ok(!ids.has(m.id));ids.add(m.id);
+  const clip=['motion','edit','extend'].includes(m.kind);
+  const request={action:'render',provider,prompt:'Turn left',duration:m.minDuration,resolution:m.sizes[0],aspectRatio:m.ratios[0]};
+  if(clip)request.videoUrl=videoUrl;
+  if(m.kind!=='text')request.avatar=avatar;
+  if(m.kind==='frames'){request.endImage=avatar;request.endImageUrl='https://example.com/end.png'}
+  validateVideoJob(request);
+  const p=sirayVideoPayload(request,finalVideoPrompt(request));
+  assert.equal(p.model,m.id);
+  assert.equal(p.video||p.videos?.[0],request.videoUrl);
+  assert.equal(p.image||p.images?.[0],request.avatar);
+  assert.equal(p.end_image,request.endImageUrl);
+  assert.throws(()=>validateVideoJob({...request,videoUrl:clip?undefined:videoUrl}));
+ }
+ assert.ok(ids.size>=62);
 });
 
 test('Siray model choices submit the right references and reject incompatible settings',()=>{

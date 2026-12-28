@@ -1,0 +1,35 @@
+html{background:#14131b;-webkit-text-size-adjust:100%;color-scheme:dark}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);min-height:100dvh;box-sizing:border-box}
+button,a,select,input{touch-action:manipulation}
+:focus-visible{outline:2px solid #ffa071;outline-offset:2px}
+@media(max-width:945px),(pointer:coarse){
+ body :is(button,a,select,input:not([type=checkbox],[type=radio]),nav button,footer a,#people button,#manage,#quickAdd){min-height:44px;box-sizing:border-box}
+ body :is(input,textarea,select,#url){font-size:16px!important}
+ body label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:44px}
+ body input[type=checkbox]{width:20px;height:20px;flex:none}
+ body :is(video,canvas,img){max-width:100%}
+ body :is(main,section,article,.row>*,.cols>*){min-width:0}
+ body :is(.row,.toolbar,.line,header){flex-wrap:wrap;height:auto}
+ body :is(p,h2,a,button){overflow-wrap:anywhere}
+ body .strip,body aside{scrollbar-width:thin;overscroll-behavior-x:contain}
+ body textarea{min-height:130px}
+ body #connections input{flex-basis:100%}
+ body #locks{flex-wrap:wrap}
+}
+@media(max-width:735px){
+ body main{padding-bottom:32px}
+ body aside{display:block;padding:8px 12px 0}
+ body aside strong{display:flex;align-items:center;gap:8px;padding:4px 0 8px}
+ body aside strong::after{content:"Swipe menu →";font:12px system-ui;letter-spacing:0;margin-left:auto;color:#bab9c4}
+ body aside nav,body aside footer{display:flex;overflow-x:auto;scrollbar-width:none;max-width:100%;align-items:center}
+ body aside nav button,body aside footer a{flex:0 0 auto}
+ body aside footer a{font-size:12px}
+ body .inspector{position:static;max-height:none;overflow:visible}
+ body #people{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body #people .person{min-width:0}
+ body .row>.grow{flex:1 1 90px}
+ body .cards{grid-template-columns:minmax(0,1fr)}
+ body header{gap:6px;padding-block:8px}
+ body #clip{max-height:54dvh}
+ body #message{max-width:100%;overflow-wrap:anywhere}
+}

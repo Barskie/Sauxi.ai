@@ -5,7 +5,7 @@
 
 button:disabled{opacity:.5;cursor:wait}input[type=password]{width:100%;background:#101413;color:var(--ink);border:1px solid var(--line);padding:11px;border-radius:8px;margin:8px 0}.connection{margin-bottom:24px}.connection summary{cursor:pointer;font-weight:600}.connection .row{align-items:end}.connection a,.note a{color:var(--accent)}.result-image{width:100%;max-height:680px;object-fit:contain;border-radius:10px;background:#111}.result-empty{padding:65px 20px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}.progress{padding:12px;border-radius:8px;background:#26321f;margin-top:12px}.progress:empty{display:none}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="brand"><span>✳</span>Sauxi.ai <small class="badge">LOCAL WORKSPACE</small></div><div class="toolbar"><a href="http://127.0.0.1:4318/video" style="color:var(--accent);align-self:center;margin-right:8px">Video studio →</a><button id="restoreBeforeVideo" hidden>Restore previous workspace</button><button id="import">Open project</button><button id="export">Save project</button></div></header>
+<header><div class="brand"><span>✳</span>Sauxi.ai <small class="badge">LOCAL WORKSPACE</small></div><div class="toolbar"><a href="/studio" style="color:var(--accent);align-self:center">New workspace ↗</a><a href="http://127.0.0.1:4318/video" style="color:var(--accent);align-self:center;margin-right:8px">Video studio →</a><button id="restoreBeforeVideo" hidden>Restore previous workspace</button><button id="import">Open project</button><button id="export">Save project</button></div></header>
 <main class="wrap"><div class="eyebrow">YOUR CHARACTER. A NEW SCENE.</div><h1>Keep the identity. Change the moment.</h1><p>Turn your avatar and visual reference into a tailored prompt and a finished image.</p>
 <div class="card connection" id="fileWarning" hidden><h2>Start the image-generation app</h2><p style="margin:8px 0">Run <b>Start Sauxi.ai.cmd</b> from the same folder, then open <a href="http://127.0.0.1:4318">http://127.0.0.1:4318</a>. The local server connects to your selected image provider.</p><div class="note">To move existing work from this file, use Save project above, then Open project in the running app.</div></div>
 <details class="card connection" id="connection" open><summary>AI connections <span class="badge" id="connectionState">OpenAI: not connected</span> <span class="badge" id="sirayState">Siray: not connected</span></summary><div class="row"><label class="field" style="flex:3">Siray API key · direct image generation<input type="password" id="sirayKey" placeholder="Paste your Siray API key" autocomplete="off" spellcheck="false"></label><button id="connectSiray">Connect Siray</button><button id="disconnectSiray">Disconnect</button></div><div class="row"><label class="field" style="flex:3">OpenAI API key · optional analysis and generation<input type="password" id="apiKey" placeholder="Paste your OpenAI API key" autocomplete="off" spellcheck="false"></label><button id="connect">Connect OpenAI</button><button id="disconnect">Disconnect</button></div><div class="note">Choose Siray below to generate directly with Seedream 5.0 Pro Spicy and use only Siray credits. Its basic prompt is built locally from your settings and notes; edit it if you need specific visual details. OpenAI is optional. Keys stay in local server memory and are never included in saved projects. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI keys</a> · <a href="https://siray.ai" target="_blank" rel="noreferrer">Siray</a></div><div class="status" id="connectionMessage" role="status"></div></details>
@@ -50,7 +50,7 @@ const studioToken='__STUDIO_TOKEN__';
 function invalidatePrompt(){selectedImageJob=null;state.prompt='';$('prompt').value='';status('References or direction changed. Analyze again for a tailored prompt.');}
 function renderOutput(){
   const r=state.result; $('resultEmpty').hidden=!!r;$('resultImage').hidden=!r;
-  if(r){$('resultImage').src=r.image;$('resultMeta').textContent=(r.model==='bytedance/seedream-5.0-pro-i2i-spicy'?'Siray Seedream 5.0 Pro Spicy':r.model==='bytedance/seedream-4.5-ref2i-spicy'?'Siray Seedream 4.5 ref2i Spicy':'GPT Image 2.5 Sunburst')+' · '+new Date(r.createdAt).toLocaleString();}
+  if(r){$('resultImage').src=r.image;$('resultMeta').textContent=(r.model==='bytedance/seedream-5.0-pro-i2i-spicy'?'Siray Seedream 5.0 Pro Spicy':r.model==='bytedance/seedream-5.5-t2i-spicy'?'ByteDance Seedream 5.5 t2i Spicy':r.model==='bytedance/seedream-4.5-ref2i-spicy'?'Siray Seedream 4.5 ref2i Spicy':'GPT Image 2.5 Sunburst')+' · '+new Date(r.createdAt).toLocaleString();}
   else{$('resultImage').removeAttribute('src');$('resultMeta').textContent='GPT Image 2.5 Sunburst';}
   $('saveImage').disabled=busy||!r;$('useResult').disabled=busy||!r;
 }
@@ -60,8 +60,10 @@ async function api(route,body){
   const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed.');return data;
 }
 function setBusy(value){busy=value;document.querySelectorAll('main button,main input,main select,main textarea,header button').forEach(el=>el.disabled=value);if(!value){document.querySelectorAll('#toggles input').forEach(el=>el.disabled=state.mode==='face');for(const k of ['identity','reference'])$(k+'Download').disabled=!state[k];updateProvider();renderOutput();}}
-function updateConnection(){ $('connectionState').textContent=connected?'OpenAI: connected':'OpenAI: not connected';$('sirayState').textContent=sirayConnected?'Siray: connected':'Siray: not connected';$('connection').open=$('provider').value==='siray'?!sirayConnected:!connected; }
-function updateProvider(){const siray=$('provider').value==='siray';$('build').textContent=siray?'Build basic prompt · no API credits':'Analyze images → prompt only';$('create').textContent=siray?'Create with Siray ↗':'Create with OpenAI ↗';$('quality').disabled=siray;$('analysisMode').disabled=siray;updateConnection()}
+const seedream55Option=document.createElement('option');seedream55Option.value='siray55';seedream55Option.textContent='ByteDance · Seedream 5.5 t2i Spicy';$('provider').append(seedream55Option);
+const edit55=document.createElement('option');edit55.value='siray55edit';edit55.textContent='ByteDance · Seedream 5.5 i2i Spicy';$('provider').append(edit55);
+function updateConnection(){ $('connectionState').textContent=connected?'OpenAI: connected':'OpenAI: not connected';$('sirayState').textContent=sirayConnected?'Siray: connected':'Siray: not connected';$('connection').open=$('provider').value.startsWith('siray')?!sirayConnected:!connected; }
+function updateProvider(){const siray=$('provider').value.startsWith('siray');$('build').textContent=siray?'Build basic prompt · no API credits':'Analyze images → prompt only';$('create').textContent=siray?'Create with Siray ↗':'Create with OpenAI ↗';$('quality').disabled=siray;$('analysisMode').disabled=siray;updateConnection()}
 $('provider').onchange=updateProvider;updateProvider();
 async function connect(){
   try{const key=$('apiKey').value.trim();await api('connect',{key});$('apiKey').value='';connected=true;updateConnection();$('connectionMessage').textContent='OpenAI connection verified. Key loaded for this server session.';status('Ready to analyze and generate.');}catch(e){$('connectionMessage').textContent=e.message;}
@@ -93,17 +95,19 @@ async function pollJob(id){
 }
 async function submitJob(action){
   if(busy)return;
-  if(!state.identity||!state.reference){status('Add both the avatar identity and direction image first.');return;}
+  const textOnly=$('provider').value==='siray55'&&action!=='analyze';
+  if(textOnly&&!state.prompt.trim()){status('Write a prompt in the prompt box for text-only generation.');return;}
+  if(!textOnly&&(!state.identity||!state.reference)){status('Add both the avatar identity and direction image first.');return;}
   const provider=$('provider').value;
   if(provider==='openai'&&!connected){$('connection').open=true;status('Connect your OpenAI API key above, or choose Siray.');$('apiKey').focus();return;}
-  if(provider==='siray'&&action!=='analyze'&&!sirayConnected){$('connection').open=true;status('Connect your Siray API key above first.');$('sirayKey').focus();return;}
+  if(provider.startsWith('siray')&&action!=='analyze'&&!sirayConnected){$('connection').open=true;status('Connect your Siray API key above first.');$('sirayKey').focus();return;}
   if(action==='render'&&!state.prompt.trim()){status('Build or write a prompt first.');return;}
   if((state.identityExtras||[]).length){const capability=await fetch('/health').then(response=>response.json()).catch(()=>({}));if(!capability.multiIdentityImageEdits){status('The extra-image update is saved but this server needs a restart. Download any finished jobs before restarting.');return;}}
   const advanced=provider==='openai'&&action!=='render'&&$('analysisMode').value==='advanced';
   const imageCost=action!=='analyze';
   if(imageCost||advanced){const message=imageCost?`Generate an image with ${provider==='openai'?'OpenAI GPT Image 2.5':'Siray Seedream'}? This uses provider credits${advanced?' and GPT-6 Astra for prompt analysis':''}${provider==='openai'&&sirayConnected?'; a safety rejection can also trigger a Siray fallback':''}.`:'Analyze these images with GPT-6 Astra? Advanced analysis uses a higher-cost OpenAI model.';if(!confirm(message))return;}
   setBusy(true);status('');$('progress').textContent='Starting…';
-  try{const payload={requestId:crypto.randomUUID(),identity:state.identity,reference:state.reference,identityExtras:state.identityExtras||[],name:state.name,traits:state.traits,notes:state.notes,mode:state.mode,checks:state.checks,prompt:state.prompt,action,provider,analysisMode:$('analysisMode').value,size:$('size').value,quality:$('quality').value};const job=await api('jobs',payload);selectedImageJob=job.id;jobStorage(job.id);setBusy(false);await refreshImageJobs();await pollJob(job.id);}
+  try{const payload={requestId:crypto.randomUUID(),identity:state.identity,reference:state.reference,identityExtras:state.identityExtras||[],name:state.name,traits:state.traits,notes:state.notes,mode:state.mode,checks:state.checks,prompt:state.prompt,action,provider,analysisMode:$('analysisMode').value,size:$('size').value,quality:$('quality').value};if(textOnly){delete payload.identity;delete payload.reference;delete payload.identityExtras}const job=await api('jobs',payload);selectedImageJob=job.id;jobStorage(job.id);setBusy(false);await refreshImageJobs();await pollJob(job.id);}
   catch(e){$('progress').textContent=e.message||'Request stopped';status(e.message||'Request stopped');}
   finally{setBusy(false);}
 }

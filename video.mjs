@@ -1,19 +1,34 @@
 import {randomUUID} from 'node:crypto';
+import {createQueue} from './job-queue.mjs';
 import {execFile} from 'node:child_process';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
 
-const WAN_MODEL='alibaba/wan-3.0-ref2v-spicy';
+import catalog from './siray-video.json' with {type:'json'};
 const analysisModel=mode=>mode==='advanced'?'gpt-6-astra':'gpt-6-luna';
-export const SIRAY_VIDEO_MODELS=Object.freeze({
-  wan:{label:'Wan 3.0 Spicy',id:WAN_MODEL,minDuration:2,maxDuration:30,sizes:['480p','720p','1080p'],ratios:['9:16','16:9','1:1','3:4','4:3']},
-  'wan-prime':{label:'Wan 3.0 Prime Spicy',id:'alibaba/wan-3.0-ref2v-prime-spicy',minDuration:2,maxDuration:30,sizes:['480p','720p','1080p'],ratios:['9:16','16:9','1:1','3:4','4:3']},
-  'minimax-h3':{label:'MiniMax H3 Spicy',id:'minimax/minimax-h3-ref2v-spicy',minDuration:5,maxDuration:15,sizes:['768p','2k'],ratios:['9:16','16:9','1:1','3:4','4:3']},
-  'seedance-2.0':{label:'Seedance 2.0 Spicy',id:'bytedance/seedance-2.0-ref2v-spicy',minDuration:4,maxDuration:15,sizes:['480p','720p','1080p','4k'],ratios:['9:16','16:9','1:1','3:4','4:3']},
-  'seedance-2.5':{label:'Seedance 2.5 Spicy',id:'bytedance/seedance-2.5-ref2v-spicy',minDuration:4,maxDuration:30,sizes:['480p','720p','1080p'],ratios:['9:16','16:9','1:1','3:4','4:3']}
-});
+// Siray public OpenAPI specs indexed at https://docs.siray.ai/llms.txt.
+// Preserve the original keys used in saved profiles, reruns and CLI commands.
+const aliases={
+ 'alibaba/wan-3.0-ref2v-spicy':'wan',
+ 'alibaba/wan-3.0-ref2v-prime-spicy':'wan-prime',
+ 'minimax/minimax-h3-ref2v-spicy':'minimax-h3',
+ 'bytedance/seedance-2.0-ref2v-spicy':'seedance-2.0',
+ 'bytedance/seedance-2.5-ref2v-spicy':'seedance-2.5'
+};
+function modelName(id){
+ const slug=id.split('/')[1];
+ const brand=slug.replace(/-(image-to-video|reference-to-video|text-to-video|start-end-to-video|video-edit|video-extend|i2v|ref2v|t2v)/,'')
+  .replace('happywan','HappyWan').replace('wan-','Wan-').replace('seedance','Seedance').replace('minimax-h3','MiniMax H3').replace('vidu-q3','Vidu Q3')
+  .replace(/-([a-z])/g,(_,c)=>' '+c.toUpperCase()).replaceAll('-',' ');
+ return brand+(slug.startsWith('seedance-2.6-flash-')&&/-(i2v|t2v)-/.test(slug)?' · '+slug.split('-')[3].toUpperCase():'')
+}
+export const SIRAY_VIDEO_MODELS=Object.freeze(Object.fromEntries(
+ [...new Set([...Object.keys(aliases),...Object.keys(catalog)])].map(id=>[
+  aliases[id]||id.split('/')[1],{...catalog[id],id,label:modelName(id)}
+ ])
+));
 const WAN_BASE='https://api.siray.ai/v1/video/generations';
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const execFileAsync=promisify(execFile);
@@ -26,7 +41,7 @@ function imageData(value){
   if(value.startsWith('data:image/png;')&&!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||value.startsWith('data:image/jpeg;')&&!(bytes[0]===255&&bytes[1]===216&&bytes[2]===255))throw fail('Avatar image contents are invalid.');
   return bytes;
 }
-function videoData(value){
+export function videoData(value){
   if(typeof value!=='string'||!/^data:video\/(mp4|quicktime);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))throw fail('Use an MP4 or MOV reference clip.');
   const bytes=Buffer.from(value.slice(value.indexOf(',')+1),'base64');
   if(!bytes.length||bytes.length>36*1024*1024||bytes.toString('ascii',4,8)!=='ftyp')throw fail('The reference video must be a valid MP4 or MOV under 36 MB.');
@@ -42,13 +57,14 @@ export function finalVideoPrompt(body){
   const prompt=String(body.prompt||'').trim();
   const notes=String(body.reviewNotes||'').trim();
   const refs=Array.isArray(body.identityReferences)?body.identityReferences:[];
-  const identityGuide=refs.length?'Reference Image 1 is the primary avatar identity. Reference Images 2–'+(refs.length+1)+' are additional views of that same person, reinforcing facial structure, skin tone, hair, and other stable identity traits. Keep one consistent person throughout; do not combine different faces. The reference video supplies motion, pose, and camera direction, not the performer’s identity.\n\n':'';
+  const kind=SIRAY_VIDEO_MODELS[body.provider]?.kind;
+  const identityGuide=refs.length&&kind==='refs'?'Use these images as views of the same avatar. Keep their identity consistent.\n\n':refs.length?'Reference Image 1 is the primary avatar identity. Reference Images 2–'+(refs.length+1)+' are additional views of that same person, reinforcing facial structure, skin tone, hair, and other stable identity traits. Keep one consistent person throughout; do not combine different faces. The reference video supplies motion, pose, and camera direction, not the performer’s identity.\n\n':'';
   return identityGuide+prompt+(notes?'\n\nAdditional direction from the video review: '+notes:'');
 }
 export function validateVideoJob(body){
   if(!body||typeof body!=='object')throw fail('Invalid video request.');
   if(body.analysisMode!==undefined&&!['standard','advanced'].includes(body.analysisMode))throw fail('Choose Standard or Advanced analysis.');
-  imageData(body.avatar);
+  if(body.action!=='render')imageData(body.avatar);
   if(body.action==='analyze'){
     if(!Array.isArray(body.frames)||body.frames.length<3||body.frames.length>10)throw fail('Choose a clip so the app can inspect its movement.');
     for(const frame of body.frames){if(typeof frame.time!=='number'||frame.time<0||frame.time>30)throw fail('Invalid frame timestamp.');if(imageData(frame.image).length>2*1024*1024)throw fail('A video frame is too large.');}
@@ -58,18 +74,22 @@ export function validateVideoJob(body){
   }else if(body.action==='render'){
     if(typeof body.prompt!=='string'||!body.prompt.trim()||body.reviewNotes!==undefined&&typeof body.reviewNotes!=='string'||body.prompt.length+String(body.reviewNotes||'').length>2500)throw fail('Keep the reviewed video prompt and extra direction under 2,500 characters total.');
     if(!Object.hasOwn(SIRAY_VIDEO_MODELS,body.provider))throw fail('Choose a supported video model.');
-    if(body.identityReferences!==undefined){
-      if(!Array.isArray(body.identityReferences)||body.identityReferences.length>9)throw fail('Add no more than nine extra identity images.');
-      if(body.identityReferences.length&&!['wan','wan-prime'].includes(body.provider))throw fail('Extra identity images are currently available with Wan 3.0 Spicy or Prime Spicy.');
-      for(const reference of body.identityReferences)imageData(reference);
-    }
-    if(!Number.isInteger(body.duration)||body.duration<3||body.duration>30)throw fail('Use a 3–30 second reference clip.');
-    const sirayModel=SIRAY_VIDEO_MODELS[body.provider];
-    if(body.duration<sirayModel.minDuration||body.duration>sirayModel.maxDuration)throw fail(sirayModel.label+' supports '+sirayModel.minDuration+'–'+sirayModel.maxDuration+' seconds.');
+    const sirayModel=SIRAY_VIDEO_MODELS[body.provider],kind=sirayModel.kind;
+    const clip=['motion','edit','extend'].includes(kind);
+    if(!Array.isArray(body.identityReferences??[]))throw fail('Invalid identity images.');
+    const refs=body.identityReferences||[];
+    if(refs.length>9)throw fail('Add no more than nine extra identity images.');
+    if(kind==='text'&&body.avatar)throw fail('Text-to-video uses only a prompt.');
+    if(body.avatar||!['text','edit','extend'].includes(kind))imageData(body.avatar);
+    if(refs.length&&(!body.avatar||refs.length>=sirayModel.maxImages))throw fail('Too many images for '+sirayModel.label+'.');
+    for(const reference of refs)imageData(reference);
+    if(kind==='frames')imageData(body.endImage);
+    if(!Number.isInteger(body.duration)||body.duration<sirayModel.minDuration||body.duration>sirayModel.maxDuration)throw fail(sirayModel.label+' supports '+sirayModel.minDuration+'–'+sirayModel.maxDuration+' seconds.');
     if(!sirayModel.sizes.includes(body.resolution))throw fail('Choose a supported output resolution for this model.');
-    if(!sirayModel.ratios.includes(body.aspectRatio))throw fail('Choose a supported output shape.');
+    if(sirayModel.ratio&&!sirayModel.ratios.includes(body.aspectRatio))throw fail('Choose a supported output shape.');
+    if(!clip&&(body.videoData||body.videoUrl))throw fail('This model does not accept a video clip.');
     if(body.videoData)videoData(body.videoData);
-    if(!body.videoData&&!body.videoUrl)throw fail('Add a reference video for '+sirayModel.label+'.');
+    if(clip&&!body.videoData&&!body.videoUrl)throw fail('Add a reference video for '+sirayModel.label+'.');
     if(body.videoUrl)directHttps(body.videoUrl);
     if(body.segmentStart!==undefined&&(!Number.isFinite(body.segmentStart)||body.segmentStart<0||body.segmentStart>30))throw fail('Choose a valid reference segment start time.');
   }else throw fail('Invalid video action.');
@@ -77,9 +97,15 @@ export function validateVideoJob(body){
 export function sirayVideoPayload(body,prompt){
   const selected=SIRAY_VIDEO_MODELS[body.provider];
   if(!Object.hasOwn(SIRAY_VIDEO_MODELS,body.provider))throw fail('Choose a Siray video model.');
-  const payload={model:selected.id,prompt,duration:body.duration,size:body.resolution,aspect_ratio:body.aspectRatio,
-    images:[body.avatar,...(body.identityReferences||[])],videos:[body.videoData||directHttps(body.videoUrl)]};
-  if(body.provider!=='minimax-h3')payload.audio_enable=false;
+  const payload={model:selected.id,prompt,duration:body.duration,size:body.resolution};
+  if(selected.ratio)payload.aspect_ratio=body.aspectRatio;
+  if(selected.audio)payload.audio_enable=false;
+  if(selected.task)payload.task_type='reference';
+  if(selected.kind==='image'||selected.kind==='frames')payload.image=body.avatar;
+  else if(selected.maxImages&&body.avatar)payload.images=[body.avatar,...(body.identityReferences||[])];
+  if(selected.kind==='frames')payload.end_image=directHttps(body.endImageUrl);
+  if(selected.kind==='motion')payload.videos=[body.videoData||directHttps(body.videoUrl)];
+  if(['edit','extend'].includes(selected.kind))payload.video=body.videoData||directHttps(body.videoUrl);
   if(body.provider==='wan-prime')payload.prompt_expansion_enable=false;
   return payload;
 }
@@ -107,14 +133,15 @@ async function uploadWanReference(data,key,{provider,segmentStart=0}={}){
   let file=path.join(dir,data.startsWith('data:video/quicktime;')?'reference.mov':'reference.mp4');
   try{
     await writeFile(file,videoData(data));
-    if(provider==='wan'||provider==='wan-prime')file=(await fitWanReference(file,segmentStart)).file;
+    if(SIRAY_VIDEO_MODELS[provider]?.id.startsWith('alibaba/wan-3.0-ref2v'))file=(await fitWanReference(file,segmentStart)).file;
     const {Siray}=await import('siray');
     const uploaded=await new Siray({apiKey:key,timeout:120000}).file.upload(file);
     return directHttps(uploaded);
   }finally{await rm(dir,{recursive:true,force:true}).catch(()=>{});}
 }
-export function createVideoController({fetcher=fetch,getKeys,pollDelay=5000,uploadVideo=uploadWanReference}={}){
+export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5000,uploadVideo=uploadWanReference}={}){
   const jobs=new Map();
+  const enqueue=createQueue(jobs,2,6);
   async function providerJson(url,options,key,provider){
     let response;try{response=await fetcher(url,{...options,headers:{Authorization:'Bearer '+key,...options.headers},signal:AbortSignal.timeout(120000)})}
     catch{throw fail(provider+' could not be reached. A submitted task may still be processing; check your provider account before retrying.',502)}
@@ -175,8 +202,20 @@ export function createVideoController({fetcher=fetch,getKeys,pollDelay=5000,uplo
       try{reference=await uploadVideo(body.videoData,key,{provider:body.provider,segmentStart:body.segmentStart||0})}
       catch(error){throw fail('Siray reference upload failed: '+String(error.message||error).replaceAll(key,'[redacted]').slice(0,350),502)}
     }
+    let endImageUrl;
+    if(selected.kind==='frames'){
+      job.stage='Uploading end frame…';
+      const dir=await mkdtemp(path.join(tmpdir(),'sauxi-end-'));
+      try{
+        const file=path.join(dir,body.endImage.startsWith('data:image/png')?'end.png':'end.jpg');
+        await writeFile(file,imageData(body.endImage));
+        const {Siray}=await import('siray');
+        endImageUrl=directHttps(await new Siray({apiKey:key,timeout:120000}).file.upload(file));
+      }catch{throw fail('Could not upload the end frame to Siray.')}
+      finally{await rm(dir,{recursive:true,force:true})}
+    }
     job.stage='Submitting references to Siray '+selected.label+'…';
-    const submitted=await providerJson(WAN_BASE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sirayVideoPayload({...body,videoData:null,videoUrl:reference},job.prompt))},key,selected.label);
+    const submitted=await providerJson(WAN_BASE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sirayVideoPayload({...body,videoData:null,videoUrl:reference,endImageUrl},job.prompt))},key,selected.label);
     if(!submitted?.task_id)throw fail('Siray returned no video task ID. Check your account before retrying.',502);
     job.providerTaskId=submitted.task_id;
     for(let i=0;i<180;i++){
@@ -207,10 +246,9 @@ export function createVideoController({fetcher=fetch,getKeys,pollDelay=5000,uplo
     if(body.requestId!==undefined){if(typeof body.requestId!=='string'||!/^[0-9a-f-]{36}$/i.test(body.requestId))throw fail('Invalid request ID.');const previous=[...jobs.values()].find(job=>job.requestId===body.requestId);if(previous)return {id:previous.id,reused:true};}
     if(['analyze','analyze-still'].includes(body.action)&&!keys.openai)throw fail('Connect OpenAI to analyze the clip.',401);
     if(body.action==='render'&&!keys.siray)throw fail('Connect Siray before '+SIRAY_VIDEO_MODELS[body.provider].label+' generation.',401);
-    if([...jobs.values()].filter(job=>job.status==='running').length>=2)throw fail('Two video jobs are already running. Wait for one to finish.',409);
-    while(jobs.size>=6){const completed=[...jobs].find(([,item])=>item.status!=='running');if(!completed)break;jobs.delete(completed[0]);}
     const job={id:randomUUID(),requestId:body.requestId,status:'running',stage:'Starting…',action:body.action,requestedModel:body.provider||'',prompt:'',provider:'',model:body.action==='render'?'':analysisModel(body.analysisMode),usedFallback:false,createdAt:new Date().toISOString()};
-    Object.defineProperty(job,'bytes',{value:null,writable:true,enumerable:false});jobs.set(job.id,job);void run(job,body,keys);return {id:job.id};
+    Object.defineProperty(job,'bytes',{value:null,writable:true,enumerable:false});
+    return enqueue(job,()=>run(job,body,keys).then(()=>archive?.(job)));
   }
   function get(id){const job=jobs.get(id);if(!job)throw fail('Video job not found.',404);return {...job,videoReady:!!job.bytes};}
   function list(){return [...jobs.values()].reverse().map(({id,status,stage,action,requestedModel,provider,model,modelLabel,createdAt,error,bytes})=>({id,status,stage,action,requestedModel,provider,model,modelLabel,createdAt,error,videoReady:!!bytes}));}

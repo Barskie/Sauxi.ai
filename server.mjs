@@ -1,9 +1,11 @@
+import {library} from './library.mjs';
+import {createQueue} from './job-queue.mjs';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {createVideoController} from './video.mjs';
+import {createVideoController,SIRAY_VIDEO_MODELS} from './video.mjs';
 import {importSocialVideo} from './social-video.mjs';
 import {importImageUrl} from './image-import.mjs';
 
@@ -12,7 +14,8 @@ const IMAGE_MODEL='gpt-image-2.5-sunburst';
 const STANDARD_VISION_MODEL='gpt-6-luna';
 const ADVANCED_VISION_MODEL='gpt-6-astra';
 const visionModel=mode=>mode==='advanced'?ADVANCED_VISION_MODEL:STANDARD_VISION_MODEL;
-const SIRAY_MODEL='bytedance/seedream-5.0-pro-i2i-spicy';
+const SIRAY_IMAGE_MODELS={siray55edit:{id:'bytedance/seedream-5.5-i2i-spicy',label:'Seedream 5.5 i2i Spicy',mode:'i2i'},siray:{id:'bytedance/seedream-5.0-pro-i2i-spicy',label:'Seedream 5.0 Pro Spicy',mode:'i2i'},siray55:{id:'bytedance/seedream-5.5-t2i-spicy',label:'Seedream 5.5 t2i Spicy',mode:'t2i'}};
+const SIRAY_MODEL=SIRAY_IMAGE_MODELS.siray.id;
 const choices=['Pose & head angle','Outfit & accessories','Background','Camera & framing','Lighting','Expression','Hairstyle','Body proportions'];
 const fail=(message,code=400)=>Object.assign(new Error(message),{code});
 export function decodeImage(image){
@@ -26,6 +29,10 @@ export function decodeImage(image){
 }
 export function validateInput(body){
   if(!body||typeof body!=='object')throw fail('Invalid request.');
+  if(body.provider==='siray55'&&body.action!=='analyze'){
+    if(typeof body.prompt!=='string'||!body.prompt.trim())throw fail('Write a text prompt for Seedream 5.5 t2i.');
+    return;
+  }
   decodeImage(body.identity);decodeImage(body.reference);
   if(body.identityExtras!==undefined){
     if(!Array.isArray(body.identityExtras)||body.identityExtras.length>8)throw fail('Add no more than eight extra identity views. Seedream accepts 10 images total.');
@@ -63,19 +70,23 @@ export function sirayPayload(body,prompt){
   const sizes={'auto':'1776x2368','1024x1024':'2048x2048','1024x1536':'1776x2368','1536x1024':'2368x1776'};
   if(!sizes[body.size])throw fail('Invalid output size.');
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>32000)throw fail('Build a prompt before generating an image.');
+  const selected=SIRAY_IMAGE_MODELS[body.provider]||SIRAY_IMAGE_MODELS.siray;
+  if(selected.mode==='t2i')return {model:selected.id,prompt:prompt,size:sizes[body.size],output_format:'png'};
   decodeImage(body.identity);decodeImage(body.reference);
   const extras=body.identityExtras||[];
   for(const image of extras)decodeImage(image);
-  return {model:SIRAY_MODEL,images:[body.identity.data,body.reference.data,...extras.map(image=>image.data)],prompt:identityImageGuide(body)+prompt,size:sizes[body.size],output_format:'png'};
+  return {model:selected.id,images:[body.identity.data,body.reference.data,...extras.map(image=>image.data)],prompt:identityImageGuide(body)+prompt,size:sizes[body.size],output_format:'png'};
 }
 export function fallbackPrompt(body){
   const identity=body.name.trim()||'the avatar';
   const direction=body.mode==='face'?'Replace facial identity only; preserve Image 2’s pose, body, outfit, hair, scene, and framing unless directed otherwise.':body.mode==='pose'?'Use Image 2 as inspiration for a new pose and composition while keeping Image 1’s identity.':'Recreate Image 2’s scene with the avatar replacing the visible person coherently throughout.';
   return `Generate one realistic image. Image 1 is the ${(body.identityExtras||[]).length?'primary':'sole'} identity reference for ${identity}; keep that person's recognizable face, natural skin tone, and visible identity traits consistent. Image 2 supplies visual direction, never facial identity. ${(body.identityExtras||[]).length?`Images 3–${body.identityExtras.length+2} are additional views of the same avatar and reinforce Image 1's identity only. `:''}${direction} Take these selected details from Image 2: ${body.checks.join(', ')||'pose and composition'}. Identity notes: ${body.traits||'follow Image 1'}. Additional direction: ${body.notes||'follow the references naturally'}. Match perspective and lighting naturally. Produce one coherent image, not a collage or blended identity.`;
 }
-export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imageImporter=importImageUrl,videoUploader,initialKey=process.env.OPENAI_API_KEY||'',initialSirayKey=process.env.SIRAY_API_KEY||'',videoPollDelay=5000}={}){
+export function createStudio({storage,authorize,fetcher=fetch,videoImporter=importSocialVideo,imageImporter=importImageUrl,videoUploader,initialKey=process.env.OPENAI_API_KEY||'',initialSirayKey=process.env.SIRAY_API_KEY||'',videoPollDelay=5000}={}){
   const token=randomBytes(32).toString('hex');let apiKey=initialKey,sirayKey=initialSirayKey;const jobs=new Map();
-  const videos=createVideoController({fetcher,getKeys:()=>({openai:apiKey,siray:sirayKey}),pollDelay:videoPollDelay,uploadVideo:videoUploader});
+  const lib=storage?library(storage,decodeImage):null;
+  const enqueue=createQueue(jobs,3,8);
+  const videos=createVideoController({archive:lib?.archive,fetcher,getKeys:()=>({openai:apiKey,siray:sirayKey}),pollDelay:videoPollDelay,uploadVideo:videoUploader});
   async function upstream(endpoint,body,key,json=false){
     let response;
     try{response=await fetcher('https://api.openai.com/v1/'+endpoint,{method:'POST',headers:{Authorization:'Bearer '+key,...(json?{'Content-Type':'application/json'}:{})},body:json?JSON.stringify(body):body,signal:AbortSignal.timeout(600000)})}
@@ -132,7 +143,8 @@ export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imag
     throw fail('Siray redirected too many times.',502);
   }
   async function runSiray(job,body,key){
-    job.stage='Submitting to Siray Seedream 5.0 Pro Spicy…';
+    const selected=SIRAY_IMAGE_MODELS[body.provider]||SIRAY_IMAGE_MODELS.siray;
+    job.stage='Submitting to Siray '+selected.label+'…';
     const submitted=await sirayRequest('https://api.siray.ai/v1/images/generations/async',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sirayPayload(body,job.prompt))},key);
     const taskId=submitted?.task_id;
     if(typeof taskId!=='string'||!taskId)throw fail('Siray did not return a task ID. Check your Siray account before retrying.',502);
@@ -140,20 +152,20 @@ export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imag
     for(let count=0;count<120;count++){
       await new Promise(resolve=>setTimeout(resolve,5000));
       const task=await sirayRequest('https://api.siray.ai/v1/images/generations/async/'+encodeURIComponent(taskId),{method:'GET'},key);
-      job.stage='Siray Seedream 5.0 Pro Spicy · '+(task.progress||task.status||'working');
+      job.stage='Siray '+selected.label+' · '+(task.progress||task.status||'working');
       if(task.status==='FAILURE')throw fail('Siray generation failed: '+String(task.fail_reason||task.fail_code||'unknown error').slice(0,300),502);
       if(task.status==='SUCCESS'){
         if(!Array.isArray(task.outputs)||!task.outputs[0])throw fail('Siray completed without an image output.',502);
         job.stage='Downloading Siray image…';
         job.image=await fetchSirayOutput(task.outputs[0]);
-        job.model=SIRAY_MODEL;job.provider='Siray';return;
+        job.model=selected.id;job.modelLabel=selected.label;job.provider='Siray';return;
       }
     }
     throw fail('Siray is still processing. Check your Siray task ID in your account before retrying.',504);
   }
   async function run(job,body,key,fallbackKey){
     try{
-      if(body.provider==='siray'){
+      if(SIRAY_IMAGE_MODELS[body.provider]){
         job.prompt=body.action==='analyze'?fallbackPrompt(body):body.prompt?.trim()||fallbackPrompt(body);
         if(body.action!=='analyze')await runSiray(job,body,fallbackKey);
         job.status='done';job.stage='Ready';return;
@@ -188,18 +200,22 @@ export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imag
     const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
     const address=server.address();const host='127.0.0.1:'+address.port;
-    if(req.headers.host!==host){send(403,{error:'Invalid local host.'});return}
-    const url=new URL(req.url,'http://'+host);
+    if(authorize){
+      if(!authorize(req,res)){if(!res.writableEnded)send(403,{error:'Access denied.'});return}
+      if(!req.url.startsWith('/api/')&&req.url!=='/health'){send(404,{error:'Not found'});return}
+    }else if(req.headers.host!==host){send(403,{error:'Invalid local host.'});return}
+    let url;try{url=new URL(req.url,'http://'+host)}catch{send(400,{error:'Invalid URL'});return}
     try{
-      if(req.method==='GET'&&(url.pathname==='/'||url.pathname==='/Avatar%20Studio.html'||url.pathname==='/video'||url.pathname==='/Video%20Studio.html')){
+      if(!authorize&&req.method==='GET'&&(url.pathname==='/studio'||url.pathname==='/'||url.pathname==='/Avatar%20Studio.html'||url.pathname==='/video'||url.pathname==='/Video%20Studio.html')){
         res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
-        const file=url.pathname==='/video'||url.pathname==='/Video%20Studio.html'?'Video Studio.html':'Avatar Studio.html';
+        const file=url.pathname==='/studio'?'studio.html':url.pathname==='/video'||url.pathname==='/Video%20Studio.html'?'Video Studio.html':'Avatar Studio.html';
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end((await readFile(path.join(root,file),'utf8')).replace('__STUDIO_TOKEN__',token));return;
       }
       if(url.pathname==='/health'&&req.method==='GET'){send(200,{app:'avatar-studio',version:5,wanReferenceTrim:true,multiIdentityImages:true,multiIdentityImageEdits:true});return}
       if(!url.pathname.startsWith('/api/')){send(404,{error:'Not found'});return}
-      if(req.headers['x-studio-token']!==token||req.headers.origin&&req.headers.origin!=='http://'+host)throw fail('Reload Sauxi.ai from its local address.',403);
-      if(req.method==='GET'&&url.pathname==='/api/status'){send(200,{connected:!!apiKey,sirayConnected:!!sirayKey,imageModel:IMAGE_MODEL,visionModel:STANDARD_VISION_MODEL,advancedVisionModel:ADVANCED_VISION_MODEL,sirayModel:SIRAY_MODEL,videoModels:videos.models});return}
+      if(!authorize&&(req.headers['x-studio-token']!==token||req.headers.origin&&req.headers.origin!=='http://'+host))throw fail('Reload Sauxi.ai from its local address.',403);
+      if(lib&&req.method==='GET'&&url.pathname.startsWith('/api/library/'))return await lib.handle(url.pathname.slice(13),null,send,res);
+      if(req.method==='GET'&&url.pathname==='/api/status'){send(200,{connected:!!apiKey,sirayConnected:!!sirayKey,imageModel:IMAGE_MODEL,visionModel:STANDARD_VISION_MODEL,advancedVisionModel:ADVANCED_VISION_MODEL,sirayModel:SIRAY_MODEL,videoModels:videos.models,videoOptions:SIRAY_VIDEO_MODELS});return}
       if(req.method==='GET'&&url.pathname==='/api/video-jobs'){send(200,videos.list());return}
       if(req.method==='GET'&&url.pathname.startsWith('/api/video-jobs/')){send(200,videos.get(url.pathname.split('/').pop()));return}
       if(req.method==='GET'&&url.pathname.startsWith('/api/video-file/')){const bytes=videos.file(url.pathname.split('/').pop());res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':bytes.length,'Content-Disposition':'attachment; filename="avatar-video.mp4"'});res.end(bytes);return}
@@ -209,6 +225,7 @@ export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imag
       if(!req.headers['content-type']?.startsWith('application/json'))throw fail('Expected JSON.',415);
       let total=0;const chunks=[];for await(const chunk of req){total+=chunk.length;if(total>58*1024*1024)throw fail('Request too large.',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString())}catch{throw fail('Invalid JSON.')}
+      if(lib&&url.pathname.startsWith('/api/library/'))return await lib.handle(url.pathname.slice(13),body,send,res);
       if(url.pathname==='/api/connect'){
         if(typeof body.key!=='string'||body.key.length<20||body.key.length>512||/\s/.test(body.key))throw fail('Enter your OpenAI API key.');
         let validation;
@@ -236,33 +253,37 @@ export function createStudio({fetcher=fetch,videoImporter=importSocialVideo,imag
       }
       if(url.pathname==='/api/disconnect-siray'){sirayKey='';send(200,{sirayConnected:false});return}
       if(url.pathname==='/api/disconnect'){apiKey='';send(200,{connected:false});return}
+      if(url.pathname==='/api/import-media'){
+        let url;try{url=new URL(body.url)}catch{throw fail('Paste a public HTTPS link.')}
+        const social=/(^|\.)(pinterest\.[a-z.]+|pin\.it|instagram\.com|facebook\.com|fb\.watch|x\.com|twitter\.com|tiktok\.com)$/i.test(url.hostname);
+        send(200,await (social&&!/\.(png|webp|jpe?g)$/i.test(url.pathname)?videoImporter(body.url):imageImporter(body.url,{fetcher,media:true})));return;
+      }
       if(url.pathname==='/api/import-video'){send(200,await videoImporter(body.url));return}
       if(url.pathname==='/api/import-image'){send(200,await imageImporter(body.url,{fetcher}));return}
       if(url.pathname==='/api/video-jobs'){send(202,videos.create(body));return}
       if(url.pathname==='/api/jobs'){
         if(body.requestId!==undefined){if(typeof body.requestId!=='string'||!/^[0-9a-f-]{36}$/i.test(body.requestId))throw fail('Invalid request ID.');const previous=[...jobs.values()].find(job=>job.requestId===body.requestId);if(previous){send(202,{id:previous.id,reused:true});return;}}
-        if([...jobs.values()].filter(j=>j.status==='running').length>=3)throw fail('Three image jobs are already running. Wait for one to finish.',409);
         validateInput(body);
         if(!['analyze','render','create'].includes(body.action))throw fail('Invalid action.');
-        if(!['openai','siray'].includes(body.provider))throw fail('Choose OpenAI or Siray for this image job.');
+        if(!['openai',...Object.keys(SIRAY_IMAGE_MODELS)].includes(body.provider))throw fail('Choose OpenAI or Siray for this image job.');
         if(body.analysisMode!==undefined&&!['standard','advanced'].includes(body.analysisMode))throw fail('Choose Standard or Advanced analysis.');
         if(body.provider==='openai'&&!apiKey)throw fail('Connect your OpenAI API key first, or choose Siray.',401);
-        if(body.provider==='siray'&&body.action!=='analyze'&&!sirayKey)throw fail('Connect your Siray API key first.',401);
-        if(body.action==='render')body.provider==='siray'?sirayPayload(body,body.prompt):editPayload(body);
-        if(body.action==='create')body.provider==='siray'?sirayPayload(body,body.prompt?.trim()||fallbackPrompt(body)):editPayload({...body,prompt:'Validation'});
-        while(jobs.size>=8){const completed=[...jobs].find(([,item])=>item.status!=='running');if(!completed)break;jobs.delete(completed[0]);}
+        if(SIRAY_IMAGE_MODELS[body.provider]&&body.action!=='analyze'&&!sirayKey)throw fail('Connect your Siray API key first.',401);
+        if(body.action==='render')SIRAY_IMAGE_MODELS[body.provider]?sirayPayload(body,body.prompt):editPayload(body);
+        if(body.action==='create')SIRAY_IMAGE_MODELS[body.provider]?sirayPayload(body,body.prompt?.trim()||fallbackPrompt(body)):editPayload({...body,prompt:'Validation'});
         const source={identity:body.identity,reference:body.reference,identityExtras:body.identityExtras||[],name:body.name,traits:body.traits,notes:body.notes,mode:body.mode,checks:body.checks,prompt:body.prompt,provider:body.provider};
-        const job={id:randomUUID(),requestId:body.requestId,status:'running',stage:'Starting…',action:body.action,name:body.name||'Untitled avatar',source,prompt:'',model:body.provider==='siray'?SIRAY_MODEL:body.action==='analyze'?visionModel(body.analysisMode):IMAGE_MODEL,createdAt:new Date().toISOString()};jobs.set(job.id,job);
-        send(202,{id:job.id});void run(job,body,apiKey,sirayKey);return;
+        const job={id:randomUUID(),requestId:body.requestId,action:body.action,name:body.name||'Untitled avatar',source,prompt:'',model:SIRAY_IMAGE_MODELS[body.provider]?.id||(body.action==='analyze'?visionModel(body.analysisMode):IMAGE_MODEL),createdAt:new Date().toISOString()};
+        const openai=apiKey,siray=sirayKey;
+        send(202,enqueue(job,()=>run(job,body,openai,siray).then(()=>lib?.archive(job))));return;
       }
       throw fail('Not found',404);
-    }catch(error){send(error.code||500,{error:error.code?error.message:'The local server could not complete this request.'})}
+    }catch(error){send(Number.isInteger(error.code)?error.code:500,{error:Number.isInteger(error.code)?error.message:'The local server could not complete this request.'})}
   });
   server.requestTimeout=120000;
   return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const port=Number(process.env.AVATAR_STUDIO_PORT||4318);const server=createStudio();
+  const port=Number(process.env.AVATAR_STUDIO_PORT||4318);const server=createStudio({storage:path.join(root,'.runtime','library')});
   server.on('error',error=>{console.error(error.code==='EADDRINUSE'?'Sauxi.ai port is in use. If already running, open http://127.0.0.1:'+port:'Could not start Sauxi.ai: '+error.message);process.exitCode=1});
   server.listen(port,'127.0.0.1',()=>console.log('Sauxi.ai is running at http://127.0.0.1:'+port+'\nKeep this server running while using the app.'));
 }

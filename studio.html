@@ -1,0 +1,919 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sauxi.ai · Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c0d10;--surface:#15161a;--border:#2b2c32;--orange:#ff7046;--muted:#a2a3ae;--soft:#858692;--pad:clamp(18px,2vw,28px);--gap:20px;accent-color:var(--orange)}
+body{margin:0;background:var(--bg);color:#f6f5f3;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;display:grid;grid-template-columns:222px minmax(0,1fr);min-height:100vh}
+svg{width:18px;height:18px;vertical-align:middle;flex:none}
+button,a,select,input,textarea{font:inherit;border:1px solid #34353c;color:inherit;border-radius:10px;background:#212228;padding:10px 14px;min-width:0;max-width:100%;transition:background .16s,border-color .16s,box-shadow .16s}
+button,a{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:550;font-size:13px}
+button:hover,a:hover,select:hover{background-color:#2a2b31;border-color:#50515b}
+button:active{transform:translateY(1px)}button:disabled{opacity:.55;cursor:progress}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+[hidden],#message:empty,.strip:empty{display:none!important}
+aside{height:100vh;position:sticky;top:0;padding:0 14px 22px;background:#111216;border-right:1px solid #23242a;display:flex;flex-direction:column;overflow:auto}
+strong{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:680;letter-spacing:-1px;padding:25px 11px 30px}
+strong svg{width:33px;height:33px}strong span{color:var(--orange)}
+nav button,aside a{display:flex;border:0;width:100%;justify-content:flex-start;gap:13px;padding:11px 13px;color:#adaeb9;font-size:14px;font-weight:500;background:none;margin:3px 0}
+nav button.selected{color:#ff835c;background:linear-gradient(100deg,#42261f,#2b1e1d);box-shadow:inset 0 0 0 1px #ff77431c}
+nav button:hover,aside a:hover{background:#1c1d22;color:white}
+nav button.selected:after{content:"";margin-left:auto;width:5px;height:5px;border-radius:50%;background:var(--orange)}
+small,nav section{display:block;font-size:10.5px;letter-spacing:1.55px;font-weight:650;color:#858692;text-transform:uppercase}
+nav section{padding:0 13px;margin:26px 0 10px}nav section:first-child{margin-top:5px}
+footer{margin-top:auto;padding-top:32px}
+footer a{font-size:12px;color:#9697a3;padding:7px 12px}
+footer div{margin:15px 8px 0;padding:17px 4px 0;display:flex;gap:10px;border-top:1px solid var(--border);align-items:center;font-size:13px;color:#b9bac4}
+footer div:before,.lamp{content:"";width:7px;height:7px;border-radius:100%;background:#62d9a0;box-shadow:0 0 0 4px #62d9a011}
+main{width:min(1340px,100%);margin:0 auto;min-width:0;padding:0 clamp(24px,3.4vw,58px) 52px}
+header{height:66px;display:flex;gap:12px;align-items:center;font-size:13px;color:#9697a3;border-bottom:1px solid #23242a}
+header span{color:#dedee4}header i{color:#51525b;font-style:normal}
+#keys{margin-left:auto;background:none;border:none;padding:6px;font-size:12px;color:var(--muted);gap:10px}
+#keys:hover{color:white}.lamp.off{background:#767884;box-shadow:none}.lamp:nth-child(2){margin-left:12px}
+.hero{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:150px;padding:30px 0}
+.hero svg{position:absolute;right:0;top:0;width:61%;height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 38%,#000 95%,transparent)}
+h1,h2,p{margin:0}h1{font:650 clamp(34px,3.3vw,50px)/1.13 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.048em}
+h1:after{content:".";color:var(--orange)}
+.hero p{margin:10px 0 0;font-size:14px;color:#a5a6b1;text-shadow:0 0 10px #090a0c}
+h2{font-weight:610;letter-spacing:-.45px;font-size:18px;display:flex;align-items:center;gap:10px;margin-bottom:17px}
+h2 svg{color:var(--orange);width:20px;height:20px}
+p,label{color:var(--muted);font-size:13px;margin:9px 0}
+label{display:block;color:#c6c7d0;font-weight:500}
+input:not([type=checkbox]),select,textarea{width:100%;display:block;background:#0f1014;border-color:#303138;color:#f0f0f4;padding:11px 13px;font-size:14px;font-weight:400;margin-top:7px}
+input::placeholder,textarea::placeholder{color:#848591}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#ea714c;box-shadow:0 0 0 3px #ff714611}
+input[type=checkbox]{width:15px;height:15px;vertical-align:-3px;margin:0 5px 0 0;cursor:pointer}
+select{cursor:pointer;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b7b7c1' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:calc(100% - 12px) center}
+textarea{resize:vertical;min-height:110px;line-height:1.6}
+article,.inspector{border:1px solid var(--border);border-radius:18px;background:var(--surface);min-width:0;overflow-wrap:anywhere;box-shadow:0 4px 12px #0000000b}
+article{padding:var(--pad);margin-bottom:var(--gap)}
+.cols{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(344px,1fr);gap:var(--gap);align-items:start}
+.cols>div{min-width:0}
+.row,.cards,.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.line{justify-content:space-between;margin-bottom:16px}.line h2{margin:0}
+.row>input,.row>select,.grow{flex:1;min-width:94px}
+.row>input:not([type=checkbox]),.row>select{margin:0}
+.cards{align-items:stretch;gap:16px}.cards>article{flex:1 1 280px;max-width:540px;display:flex;flex-direction:column;align-items:stretch;gap:9px;margin:0}
+.cards h2{margin:0 0 6px;font-size:16px;display:block}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));align-items:start}
+.gallery>article{display:grid;grid-template-columns:1fr auto;align-items:center;max-width:100%;padding:15px}
+.gallery .stage,.gallery h2,.gallery small,.gallery details{grid-column:1/-1}
+.gallery .stage{order:-1;min-height:220px;border-radius:12px;display:grid;grid-template-columns:1fr 1.5fr;gap:7px;align-content:center;color:#94949e;margin-bottom:7px}
+.stage video,.stage img{grid-column:1/-1;height:clamp(290px,40vh,470px);object-fit:contain;background:#09090b}
+.stage button{padding:10px 4px;font-size:12px}
+.gallery details{margin-bottom:8px}
+.gallery article>button:last-child,#delete{color:#ff9d87;background:transparent}
+.gallery h2{margin-bottom:1px}
+.cards small{color:#ff946d}.cards summary{cursor:pointer;color:#bdbec8}
+.primary{background:linear-gradient(115deg,#ff8455,#ff603a);color:#170d09;border-color:#ff8051;font-weight:680;box-shadow:inset 0 1px #ffffff36,0 3px 18px #ff592111}
+.primary:hover{background:#ff9262;border-color:#ffae87;box-shadow:0 3px 22px #ff572029}
+#generate,#render{width:100%;font-size:15px;min-height:49px;border-radius:11px}
+img,video{display:block;width:100%;max-height:440px;object-fit:contain;background:#0b0c0f;border-radius:10px}
+#movie,#still,#profile,#approved:not(:empty){margin:16px 0}
+#movie video,#approved img{margin-bottom:12px}
+#source:has(#still:not([hidden])) .drop{display:none}
+.strip{display:flex;gap:9px;overflow:auto;margin:12px 0;scrollbar-width:thin}
+.strip button{flex:none;width:82px;padding:4px;font-size:12px;flex-direction:column;gap:4px}.strip img{height:92px;object-fit:contain;order:-1;border-radius:6px}
+.strip button.selected{border-color:var(--orange);color:#ff906d}
+.drop{background:radial-gradient(ellipse at 50% 25%,#ff6d3920,transparent 63%),radial-gradient(#ffffff0c .8px,transparent 1px) 0 0/15px 15px,#111216;border:1px dashed #44454d;border-radius:13px;text-align:center;cursor:pointer;display:grid;justify-items:center;padding:21px 8px;gap:5px;transition:.18s}
+.drop:hover,.drop.over{border-color:var(--orange);background-color:#281e1a}
+.drop svg{width:94px;height:67px;margin:0 0 4px}.drop div{font-size:15px;font-weight:550}.drop span{color:#ff855e}.drop p{margin:0;font-size:12px}
+.linkbox{position:relative;margin-top:14px;flex-wrap:nowrap}.linkbox>svg{position:absolute;left:13px;color:#888996;width:16px}
+.linkbox #url{padding-left:38px}.linkbox button{min-height:44px}
+#manage,.quiet{padding:4px 0;background:none;border:0;color:#b8b9c3;font-size:12px}#manage:hover,.quiet:hover{color:var(--orange)}
+#avatars{font-size:13px;margin:0 0 14px}#avatars:not(:focus):has(option:nth-child(2)):not(.all){position:absolute;clip-path:inset(100%);width:1px;height:1px;padding:0;overflow:hidden}
+#people{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#people button{position:relative;display:flex;flex-direction:column;padding:0;overflow:hidden;aspect-ratio:.92;border-radius:12px;background:#101115;gap:5px;border:1px solid #ffffff22;isolation:isolate}
+#people img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center 30%;z-index:-2}
+#people .person:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 40%,#060608d9)}
+#people .person{justify-content:flex-end;align-items:flex-start;padding:9px;font-size:13px;text-shadow:0 1px 4px #000}
+#people .person span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#people button:hover,#people .selected{border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+#people .selected:after{content:"✓";position:absolute;top:6px;right:6px;background:var(--orange);border-radius:50%;width:19px;height:19px;line-height:19px;color:#111;text-shadow:none}
+#people .add{border-style:dashed;border-color:#464750;color:#b5b6c0;font-size:12px}
+#people .add svg{width:22px;height:22px}
+#people small{position:absolute;top:6px;left:5px;background:#111219c9;padding:2px 5px;color:white;border-radius:5px;font-size:9px;letter-spacing:.45px;text-shadow:none}
+#manage{margin-left:auto}
+#quickAdd{gap:3px;color:#ff9067;border-left:1px solid #383940;border-radius:0;padding-left:10px}
+#quickAdd svg{width:15px}
+#people:has(.person:nth-child(4):last-child) button{aspect-ratio:.74}
+#locks{border-top:1px solid var(--border);padding-top:15px}
+@media(max-width:420px){#quickAdd{padding-left:0;border:0}.line{gap:5px}#manage svg{display:none}#identityCard h2{font-size:16px}#people small{font-size:8px}}
+#locks{margin-top:17px;gap:14px;color:#a7a8b2;font-size:13px}
+#locks label{margin:0}#locks svg{width:15px}
+.inspector article{border:none;background:none;box-shadow:none;margin:0;padding-top:20px}
+.switch{display:flex;background:#0e0f12;border:1px solid #28292e;border-radius:12px;margin:var(--pad) var(--pad) 0;padding:4px;gap:4px}
+.switch button{flex:1;border:none;background:transparent;color:var(--muted);padding:9px 0;font-size:14px}
+.switch .selected{color:#fafafa;background:#292a30;box-shadow:0 1px 4px #0004,inset 0 0 0 1px #ffffff08}
+.switch .selected svg{color:var(--orange)}
+.inspector h2{margin:0 0 15px}.inspector label{margin:12px 0}
+.inspector .grow{margin:7px 0 0;min-width:75px}
+.inspector .model{position:relative}.model select{padding-left:41px}
+.model svg{position:absolute;left:13px;bottom:13px;color:#67b1ff}
+#picture #size{margin:0}
+#hint,#icost,#vcost{font-size:12px;line-height:1.55}
+#icost,#vcost{padding:16px 0 0;margin:20px 0 12px;border-top:1px solid var(--border)}
+#describe,#analyze,#presetVideo,#presetImage{padding:7px 10px;font-size:12px;color:#cdced6;gap:6px}
+#describe svg,#analyze svg,#presetVideo svg,#presetImage svg{width:15px}
+#settings .row{margin-bottom:12px}#rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:0 16px}
+#message{position:sticky;top:12px;background:#2d211d;color:#ffbf9f;border:1px solid #623529;padding:12px 16px;border-radius:11px;z-index:4;margin-bottom:15px;overflow-wrap:anywhere}
+@media(min-width:1480px){body{grid-template-columns:242px minmax(0,1fr)}.drop{padding:30px}.hero{min-height:174px}}
+@media(max-width:1140px){body{grid-template-columns:190px minmax(0,1fr)}aside{padding-inline:9px}nav button{font-size:13px;gap:9px;padding-inline:9px}main{padding-inline:21px}.cols{grid-template-columns:minmax(0,1fr) minmax(320px,.91fr)}:root{--gap:14px;--pad:17px}.linkbox button svg{display:none}#people{gap:6px}.hero svg{width:52%}}
+@media(max-width:945px){body{display:block}aside{position:static;height:auto;display:flex;flex-direction:row;align-items:center;padding:10px;overflow:auto;border-bottom:1px solid var(--border)}strong{padding:0 12px 0 0;font-size:20px;flex:none}nav,footer{display:flex;flex:none;gap:3px}footer{padding:0}nav section,footer div{display:none}nav button,footer a{white-space:nowrap;width:auto;margin:0}header{height:50px}.hero{min-height:122px;padding:20px 0}.hero p{max-width:62%}}
+@media(max-width:735px){.cols{display:block}.hero svg{width:48%}.hero p{font-size:13px;max-width:70%}main{padding-inline:14px}.hero{min-height:118px}header{font-size:12px;gap:6px}#keys{font-size:11px;gap:6px}.lamp:nth-child(2){margin-left:5px}.hero h1{font-size:30px}.hero svg{opacity:.7}.inspector{margin-bottom:16px}.linkbox #url{font-size:13px}#locks{gap:9px}#people .person{font-size:12px;padding:6px}.drop div{font-size:14px}#people .add{font-size:11px}.row{gap:7px}#locks svg,header>svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#queueLink{width:100%;margin-top:12px;color:#ffae8d;background:#281e1c;border-color:#563329}
+.rerun{background:#34231f;border-color:#673a2c;color:#ff956e;font-weight:650}
+.rerun:hover{background:#482c23;border-color:var(--orange)}
+.stage .rerun{grid-column:1/-1}
+#uploadClip{width:100%;padding:13px;border:1px dashed #fd895e99;color:#ff966e;background:#ff773311}
+#uploadClip:hover,#uploadClip.over{background:#ff773323}
+#clipStatus{margin:6px 0 12px;font-size:12px}
+#directPrompt{min-height:132px}
+</style>
+<aside><strong><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="#ff693e" d="M34 3H15A12 12 0 0 0 3 15v5L20 10h9Z"/><path fill="#ff9161" d="m3 23 23-13h7v4L10 27H3Z"/><path fill="#ff592b" d="M2 34h19a12 12 0 0 0 12-12v-5L16 27H7Z"/></svg><div>Sauxi<span>.ai</span></div></strong>
+<nav></nav><footer><a href="/" target="_blank">Classic image <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="/video" target="_blank">Classic video <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a><div>Local workspace</div></footer></aside>
+<main><header><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Zm4 0v18"/></svg> Studio <i>/</i> <span id="crumb">Recreate</span><button id="keys" title="Open settings and credits"></button></header>
+<div class="hero"><svg aria-hidden="true" viewBox="0 0 700 160" preserveAspectRatio="none">
+<defs><radialGradient id="halo"><stop stop-color="#f6420a" stop-opacity=".26"/><stop offset="1" stop-color="#f6420a" stop-opacity="0"/></radialGradient>
+<linearGradient id="fire"><stop stop-color="#823854"/><stop offset=".33" stop-color="#ef4e28"/><stop offset=".54" stop-color="#ff9263"/><stop offset=".71" stop-color="#ff5127"/><stop offset="1" stop-color="#721c28"/></linearGradient>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#aa7370" opacity=".32"/></pattern></defs>
+<rect width="700" height="160" fill="url(#dots)"/><ellipse cx="425" cy="80" rx="277" ry="80" fill="url(#halo)"/>
+<g fill="none" stroke="url(#fire)" stroke-width="1.05" id="ribbons"></g>
+<path d="M188 32h9m-4.5-4.5v9M572 128h9m-4.5-4.5v9M620 32h9m-4.5-4.5v9M316 128h9m-4.5-4.5v9" stroke="#ff986d" opacity=".65"/></svg><h1 id="title"></h1><p id="subtitle"></p></div><div id="message" role="status"></div>
+<section id="work"><div class="cols"><div>
+<article id="source"><h2><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5q-2 0-2 2v4m12-6h4q2 0 2 2v4M3 15v4q0 2 2 2h4m6 0h4q2 0 2-2v-4M10 8l6 4-6 4z"/></svg>Reference media</h2>
+<div class="drop" id="drop" role="button" tabindex="0"><svg aria-hidden="true" viewBox="0 0 108 78"><defs><linearGradient id="tile" x2=".5" y2="1"><stop stop-color="#51505b"/><stop offset="1" stop-color="#23232c"/></linearGradient><linearGradient id="sky" x2=".22" y2="1"><stop stop-color="#722c4e"/><stop offset=".48" stop-color="#ff703b"/><stop offset="1" stop-color="#ffa567"/></linearGradient></defs>
+<g transform="translate(8 16) rotate(-13 29 24)"><rect width="55" height="46" rx="8" fill="url(#tile)" stroke="#77727a"/><path d="M18 15v16l13-8z" fill="#ffefe5"/></g>
+<g transform="translate(39 11) rotate(11 29 25)"><rect width="58" height="50" rx="9" fill="#2b2427" stroke="#ffb997"/><rect x="3" y="3" width="52" height="44" rx="6" fill="url(#sky)"/><circle cx="36" cy="20" r="8" fill="#ffe1a4"/><path d="M3 29 15 20 32 32 46 25 55 31v10q0 6-6 6H9q-6 0-6-6z" fill="#a43e36"/><path d="M3 36 10 32 21 36 41 24 55 32v9q0 6-6 6H9q-6 0-6-6z" fill="#462136"/></g>
+<path d="M27 1q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Z" fill="#ffa675"/></svg><div>Drop images or video, or <span>browse</span></div><p>JPG, PNG, WebP &nbsp; · &nbsp; MP4, MOV</p></div><input hidden type="file" id="files" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime">
+<div class="row linkbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg><input id="url" aria-label="Reference URL" placeholder="Paste a post or media URL"><button id="importUrl">Import <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<div id="movie" hidden><video id="clip" controls playsinline></video><div class="row"><button id="snap">Capture current frame</button><a id="original" download="reference.mp4">Download original</a></div><p id="timing"></p></div>
+<div class="strip" id="frames"></div><img hidden id="still" alt="Selected reference"><div class="row"><button hidden id="clear">Clear reference</button><label hidden id="batchLabel"><input type="checkbox" id="batch"> Generate all photos</label></div></article>
+<article id="identityCard"><div class="line"><h2><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>Avatar identity</h2><button id="manage"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16z"/></svg>Edit profile</button></div>
+<select id="avatars" aria-label="Avatar"></select><div id="people"></div>
+<label>Character style<select id="art"><option value="">Original · follow references</option><option value="anime">Anime · cel shaded</option><option value="cartoon">Cartoon · 2D</option><option value="toon3">Cartoon · 3D</option></select></label>
+<div id="views" class="strip"></div><div id="profile" hidden>
+<label>Avatar name<input id="name"></label><label>Main portrait or character art, then alternate views<input id="photos" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>
+<div class="row"><input id="faceLink" placeholder="Direct image URL"><button id="addFace">Add view</button></div>
+<label>Identity notes<textarea id="traits"></textarea></label><label>Hairstyle<input id="hair"></label>
+<p>Saving includes the current model choices and locks. Photos stay in the local library until deleted.</p>
+<div class="row"><button id="save" class="primary">Save profile</button><button id="new">New avatar</button><button id="delete">Delete profile</button></div></div>
+<div class="row" id="locks"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>Identity lock <label><input checked type="checkbox" value="facial features"> Face</label><label><input checked type="checkbox" value="hair"> Hair</label><label><input checked type="checkbox" value="skin tone"> Skin</label></div></article>
+</div><div class="inspector">
+<div id="modeSwitch" class="switch" role="group" aria-label="Output type"><button id="imageTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 5-6 4 5M9 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"/></svg>Image</button><button id="videoTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm12 5 6-4v12l-6-4"/></svg>Video</button></div>
+<article id="picture"><h2>Image settings</h2>
+<label class="model">Model<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v10m5-15v13m6-10v14m5-16v11"/></svg><select id="im" aria-label="Image model"><option value="siray">Seedream 5.0 Pro · Image</option><option value="siray55edit">Seedream 5.5 · Image</option><option value="siray55">Seedream 5.5 · Text only</option></select></label>
+<div class="row"><label class="grow">Format<select id="size" aria-label="Size"><option value="1024x1536">Portrait</option><option value="1024x1024">Square</option><option value="1536x1024">Landscape</option></select></label><label id="compareLabel" style="align-self:end"><input id="compare" type="checkbox"> Compare 5.0 + 5.5</label></div>
+<p id="hint"></p><label>Image prompt<textarea id="direction" placeholder="Describe the look, lighting, or details to change…"></textarea></label>
+<div class="row"><button id="describe"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v6m-3-3h6m-3 12v4m-2-2h4"/></svg>Describe frame · OpenAI</button><button id="presetImage"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4a2 2 0 0 1 2-2h10q2 0 2 2v17l-7-5-7 5ZM9 7h6"/></svg>Presets</button></div>
+<p id="icost"></p><button class="primary" id="generate"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v6m-3-3h6m-3 12v4m-2-2h4"/></svg>Generate image</button></article>
+<article id="motion"><h2>Video settings</h2>
+<div id="approved"></div><label class="model">Model<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v10m5-15v13m6-10v14m5-16v11"/></svg><select id="vm" aria-label="Video model"></select></label><div class="row"><label class="grow">Seconds<input type="number" id="duration" value="5" min="3" max="30"></label><label class="grow">Resolution<select id="res"></select></label><label class="grow">Format<select id="ratio"></select></label></div>
+<p id="modelInfo"></p>
+<div id="clipInput">
+ <input type="file" id="clipFile" hidden accept="video/mp4,video/quicktime,.mp4,.mov">
+ <button id="uploadClip"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg><span id="clipAction">Upload video</span></button>
+ <p id="clipStatus" aria-live="polite">Drop a clip here or choose a file · MP4 or MOV · 30s · 36 MB max</p>
+</div>
+<label>Video prompt<textarea id="directPrompt" placeholder="Write or paste your prompt here. Describe the action, timing, camera and scene…"></textarea></label>
+<label id="guidedLabel"><input type="checkbox" id="manualPrompt"> Skip automatic motion, outfit and scene instructions</label>
+<div id="videoStills" hidden><label>Starting image or reference photos<input type="file" id="videoPhotos" multiple accept="image/jpeg,image/png,image/webp"></label><div class="strip" id="photoStrip"></div><button id="clearVideoPhotos" hidden>Use avatar instead</button></div><label hidden id="endLabel">End frame<input id="endFile" type="file" accept="image/png,image/jpeg"></label><div id="motionFields"><div id="autoFields"><label>Outfit<select id="wardrobe"><option value="clip">Match reference video</option><option value="color">Change colors only</option><option value="image">Match primary or approved image</option><option value="custom">Describe a new outfit</option></select></label>
+<label id="clothesLabel">Garment details<input id="garments" placeholder="e.g. Full-length leggings and a fitted top"></label>
+<label hidden id="paletteLabel">Clothing colors only<input id="palette" placeholder="e.g. Deep red top, forest green leggings"></label>
+<label><input type="checkbox" id="keepScene" checked> Keep the original background and props</label>
+</div><label>Clip review · optional<textarea id="review" placeholder="Describe the motion or analyze the clip…"></textarea></label>
+<div class="row"><button id="analyze"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v6m-3-3h6m-3 12v4m-2-2h4"/></svg>Review clip · OpenAI</button><button id="presetVideo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4a2 2 0 0 1 2-2h10q2 0 2 2v17l-7-5-7 5ZM9 7h6"/></svg>Presets</button></div>
+</div><p id="vcost"></p><button class="primary" id="render"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v6m-3-3h6m-3 12v4m-2-2h4"/></svg>Generate video</button></article>
+<button id="queueLink" hidden></button></div></div><div class="cards" id="outputs"></div></section>
+<section id="other" hidden><div id="list" class="cards"></div></section>
+<section id="presets" hidden><article><input id="presetName" placeholder="Preset name"><textarea id="presetText" placeholder="Prompt"></textarea><button id="savePreset">Save preset</button></article><div id="templates" class="cards"></div></section>
+<section id="settings" hidden><article><h2>Session keys</h2><p>Keys are held by the local server until disconnected or restarted. Check balances in your provider account.</p><div id="connections"></div></article><article><h2>Estimated costs · USD</h2><p>Enter your rates per image (including reference fees) or per second for the resolution you use. Estimates are local, not live quotes.</p><div id="rates"></div></article></section>
+</main><script>
+const studioToken='__STUDIO_TOKEN__';
+
+const $=id=>document.getElementById(id), value=id=>$(id).value.trim(), tell=s=>$('message').textContent=s;
+function el(tag,text,parent,click){
+ const n=document.createElement(tag);n.textContent=text;parent.append(n);
+ if(click)n.onclick=()=>busy(n,click);return n
+}
+async function busy(n,fn){
+ if(n.disabled)return;n.disabled=true;
+ try{await fn()}catch(e){tell(e.message)}finally{n.disabled=false}
+}
+function on(id,fn){$(id).onclick=()=>busy($(id),fn)}
+// Lock only the submission. A previous completion must never unlock a newer click.
+function generationButton(id,fn){
+ const button=$(id);
+ button.onclick=async()=>{
+  if(button.disabled)return;
+  button.disabled=true;
+  let released=false;
+  function release(){
+   if(released)return;
+   released=true;button.disabled=false
+  }
+  try{await fn(release)}catch(e){tell(e.message)}finally{release()}
+ }
+}
+async function api(path,body,binary=false){
+ const response=await fetch('/api/'+path,{headers:{'X-Studio-Token':studioToken,'Content-Type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});
+ if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
+ return binary?response.blob():response.json()
+}
+const data=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read file'));reader.readAsDataURL(file)});
+const pages=['Recreate','Create image','Create video','My avatars','Gallery','Job queue','Prompt library','Settings & credits'];
+const subtitles=['Bring a reference to life with your avatar.','Match a reference or start with a text prompt.','Direct the motion, wardrobe and setting.','Manage identity references and model preferences.','Revisit saved images, videos and prompts.','Track image and video jobs in this session.','Save directions you use often.','Manage connections and local cost estimates.'];
+const navIcons=["<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10a8 8 0 0 1 14-5l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 5l-2-3m0 5v-5h5\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 5-6 4 5M9 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm12 5 6-4v12l-6-4\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h18M3 12h10M3 18h6m12-1a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-4-2v2l1 1\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 4a2 2 0 0 1 2-2h10q2 0 2 2v17l-7-5-7 5ZM9 7h6\"/></svg>","<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h4m4 0h10M3 18h10m4 0h4M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm6 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM3 12h18\"/></svg>"];
+let mode='image';
+function switchMode(target){
+ mode=target;
+ for(const [id,key] of [['imageTab','image'],['videoTab','video']]){
+  $(id).classList.toggle('selected',target===key);$(id).setAttribute('aria-pressed',String(target===key))
+ }
+ show('picture',target==='image');show('motion',target==='video')
+}
+on('imageTab',()=>switchMode('image'));on('videoTab',()=>switchMode('video'));
+on('keys',()=>go(7));
+let page=0,previous=0,models,profile={},images=[],legacy=[],refs=[],clipData='',selected=0,approved='',epoch=0;
+const show=(id,yes)=>$(id).hidden=!yes;
+pages.forEach((name,i)=>{
+ const nav=document.querySelector('nav');
+ const group={0:'Create',3:'Workspace',7:'System'}[i];
+ if(group)el('section',group,nav);
+ const button=el('button',name,nav,()=>go(i));
+ button.innerHTML=navIcons[i]+name
+});
+async function go(i){
+ if(page<3)previous=page;
+ if(page===4&&i!==4)clearGallery();
+ page=i;tell('');$('title').textContent=pages[i];window.scrollTo(0,0);
+ document.querySelectorAll('nav button').forEach((n,j)=>{
+  n.classList.toggle('selected',i===j);
+  if(i===j)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')
+ });
+ $('crumb').textContent=pages[i];$('subtitle').textContent=subtitles[i];
+ show('work',i<4);estimate();show('profile',i===3||(!images.length&&$('avatars').options.length<2));
+ show('modeSwitch',i===0||i===3);switchMode(i===1?'image':i===2?'video':mode);
+ show('other',i===4||i===5);show('presets',i===6);show('settings',i===7);
+ if(i===4||i===5)await historyList();
+ if(i===6)await templates()
+}
+function drawWave(){
+ const target=$('ribbons');let paths='';
+ for(let i=0;i<58;i++){
+  const t=i/57;
+  const d='M-20 '+(88-t*38)+' C 154 '+(25+t*155)+' 196 '+(185-t*180)+' 330 '+(75+t*36)+' C '+(440+26*t)+' '+(-15+212*t)+' '+(458+85*t)+' '+(-1+48*t)+' 576 '+(78+42*t)+' C 647 '+(132+t*54)+' 673 '+(64-t*74)+' 735 '+(65-t*20);
+  paths+='<path d="'+d+'" opacity="'+(.32+.63*Math.pow(Math.abs(2*t-1),3))+'"/>'
+ }
+ target.innerHTML=paths
+}
+const locks=()=>Array.from($('locks').querySelectorAll('input:checked'),x=>x.value);
+let approvalUsesProfile=false,reviewDraft='',stillDraft='';
+function clearDraft(id,draft){
+ if(draft&&$(id).value===draft)$(id).value=''
+}
+function resetApproval(){approved='';approvalUsesProfile=false;$('approved').replaceChildren();epoch++}
+function drawViews(){
+ resetApproval();$('views').replaceChildren();
+ images.forEach((src,i)=>{
+ const btn=el('button',i?'View '+(i+1):'Primary',$('views'),()=>{if(confirm('Remove this view from the draft?')){images.splice(i,1);drawViews()}});
+ btn.title='Remove from draft';el('img','',btn).src=src
+ });estimate()
+}
+async function avatars(id=''){
+ const menu=$('avatars');menu.replaceChildren(new Option('＋ New avatar',''));
+ for(const a of await api('library/avatar'))menu.add(new Option(a.name,a.id));
+ legacy.forEach((a,i)=>menu.add(new Option(a.name+' · Classic','old'+i)));menu.value=id;
+ const shelf=$('people');shelf.replaceChildren();
+ menu.classList.toggle('all',menu.options.length>7);
+ for(const option of [...menu.options].slice(1,7)){
+  const key=option.value;
+  const card=el('button','',shelf,async()=>{
+   menu.value=key;await choose()
+  });
+  card.className='person';card.dataset.key=key;card.title=option.text;
+  const shortName=option.text.replace(/ · Classic$/,'');
+  if(key.startsWith('old')&&[...menu.options].some(o=>o.text===shortName))el('small','Classic',card);
+  el('span',shortName,card);
+  const image=el('img','',card);image.alt='';
+  if(key.startsWith('old'))image.src=legacy[Number(key.slice(3))].images[0];
+  else api('library/avatar/'+key).then(a=>image.src=a.images[0]).catch(()=>image.remove())
+ }
+ $('quickAdd')?.remove();
+ const add=el('button','New avatar',shelf,()=>{menu.value='';return choose()});
+ add.className='add';add.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>New avatar';
+ if(shelf.children.length>1&&(shelf.children.length-1)%4===0){
+  add.id='quickAdd';add.className='quiet';add.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>New';
+  $('manage').after(add)
+ }
+ highlightAvatar()
+}
+function highlightAvatar(){
+ for(const b of $('people').querySelectorAll('.person'))b.classList.toggle('selected',b.dataset.key===value('avatars'))
+}
+async function choose(){
+ const id=value('avatars');
+ const next=id.startsWith('old')?legacy[Number(id.slice(3))]:id?await api('library/avatar/'+id):{};
+ if(id!==value('avatars'))return;
+ clearDraft('direction',stillDraft);clearDraft('review',reviewDraft);
+ profile=next;$('art').value=profile.art||'';highlightAvatar();
+ images=[...(profile.images||[])];
+ for(const key of ['name','traits','hair'])$(key).value=profile[key]||'';
+ for(const n of $('locks').querySelectorAll('input'))n.checked=!profile.locks||profile.locks.includes(n.value);
+ if(profile.imageModel)$('im').value=profile.imageModel;
+ if(models[profile.videoModel]){$('vm').value=profile.videoModel;formats()}
+ show('profile',page===3||!images.length);drawViews()
+}
+$('avatars').onchange=()=>choose().catch(e=>tell(e.message));
+on('manage',()=>{show('profile',$('profile').hidden);if(!$('profile').hidden)$('name').focus()});
+on('new',()=>{$('avatars').value='';return choose()});
+$('photos').onchange=async e=>{
+ const files=[...e.target.files];e.target.value='';
+ if(files.length+images.length>9)return tell('Use up to nine views.');
+ images.push(...await Promise.all(files.map(data)));drawViews()
+};
+on('addFace',async()=>{if(images.length>=9)throw Error('Use up to nine views.');images.push((await api('import-image',{url:value('faceLink')})).data);$('faceLink').value='';drawViews()});
+on('save',async()=>{
+ profile=await api('library/avatar',{id:profile.id,images,name:value('name'),art:value('art'),traits:value('traits'),hair:value('hair'),locks:locks(),imageModel:value('im'),videoModel:value('vm')});
+ await avatars(profile.id);tell('Saved '+profile.name+' locally.');show('profile',page===3)
+});
+on('delete',async()=>{if(profile.id&&confirm('Delete this local profile?')){await api('library/remove',{kind:'avatar',id:profile.id});await avatars();await choose()}});
+function clearSource(resetVideo=true){
+ if(resetVideo){
+  $('wardrobe').value='clip';$('garments').value='';$('palette').value='';$('keepScene').checked=true;wardrobeFields();
+  $('review').value=''
+ }
+ clearDraft('direction',stillDraft);stillDraft='';reviewDraft='';
+ resetApproval();clipData='';clipStatus();refs=[];selected=0;$('frames').replaceChildren();$('clip').pause();
+ URL.revokeObjectURL($('clip').src);$('clip').removeAttribute('src');$('clip').load();
+ for(const id of ['movie','still','batchLabel','clear'])show(id,false);
+ $('batch').checked=false;estimate()
+}
+on('clear',clearSource);
+function pick(i){
+ if(i!==selected){clearDraft('direction',stillDraft);stillDraft=''}
+ selected=i;resetApproval();$('still').src=refs[i].image;show('still',true);
+ Array.from($('frames').children).forEach((b,j)=>b.classList.toggle('selected',j===i));estimate()
+}
+function drawFrames(){
+ $('frames').replaceChildren();
+ refs.forEach(({image,time},i)=>{
+ const b=el('button',time==null?'Photo '+(i+1):time.toFixed(2)+'s',$('frames'),()=>pick(i));
+ el('img','',b).src=image
+ });show('clear',true);show('batchLabel',!clipData&&refs.length>1)
+}
+
+const clip=$('clip');
+function capture(){
+ const c=document.createElement('canvas'),scale=Math.min(1,1440/Math.max(clip.videoWidth,clip.videoHeight));
+ c.width=clip.videoWidth*scale;c.height=clip.videoHeight*scale;
+ const g=c.getContext('2d');g.drawImage(clip,0,0,c.width,c.height);
+ const image=c.toDataURL('image/jpeg',.88);
+ const pixels=g.getImageData(0,0,c.width,c.height).data;
+ let score=0;for(let i=8;i<pixels.length;i+=188)score+=Math.abs(pixels[i+1]-pixels[i-7]);
+ return {image,time:clip.currentTime,score}
+}
+on('snap',()=>{clip.pause();refs.push(capture());drawFrames();pick(refs.length-1)});
+function until(event){
+ return new Promise((resolve,reject)=>{
+ const ctrl=new AbortController(),timer=setTimeout(()=>finish(false),15000);
+ function finish(ok){clearTimeout(timer);ctrl.abort();ok?resolve():reject(Error('Could not decode this clip. Try H.264 MP4.'))}
+ clip.addEventListener(event,()=>finish(true),{signal:ctrl.signal});
+ clip.addEventListener('error',()=>finish(false),{signal:ctrl.signal})
+ })
+}
+let importing=false;
+async function loadMedia(files){
+ if(importing)return;importing=true;
+ try{
+ tell('Opening references…');
+ const sources=files?await Promise.all([...files].map(data)):[(await api('import-media',{url:value('url')})).data];
+ if(!sources.length)return;
+ if(sources.length>1&&sources.some(x=>!x.startsWith('data:image')))throw Error('Use one clip or a batch of photos.');
+ const pending=mode==='video'?approved:'',pendingProfile=approvalUsesProfile,originalViews=images;
+ const kind=kindOf(models[value('vm')]);
+ if(mode==='video'&&sources[0].startsWith('data:image')&&['image','refs','frames'].includes(kind)){
+  setStills(sources);tell('Photo references loaded.');return
+ }
+ if(sources[0].startsWith('data:image')&&mode==='video'&&clipData){
+  if(sources.length!==1)throw Error('Keep the clip loaded and add extra face views under Edit profile.');
+  if(confirm('Use this image as the primary character for the loaded clip? Your saved profile will stay unchanged.')){
+   approve(sources[0]);tell('Character image ready. The reference clip and motion settings are unchanged.')
+  }
+  return
+ }
+ clearSource(Boolean(clipData));
+ if(sources[0].startsWith('data:image')){
+ refs=sources.map(image=>({image}));drawFrames();pick(0);if(page===2)await go(0);switchMode('image');tell('Choose a photo or generate the whole batch.');return
+ }
+ if(page===1)await go(0);
+ if(!usesClip(kind))$('vm').value='wan';
+ switchMode('video');
+ const source=sources[0],blob=blobOf(source);
+ if(!/^video\/(mp4|quicktime)$/.test(blob.type)||blob.size>36*1024*1024)throw Error('Choose an MP4 or MOV under 36 MB.');
+ const ready=until('loadeddata');clip.src=URL.createObjectURL(blob);$('original').href=clip.src;show('movie',true);await ready;
+ if(!Number.isFinite(clip.duration)||clip.duration<=0||clip.duration>30.05){clearSource(false);throw Error('Choose a playable clip up to 30 seconds.')}
+ $('duration').value=Math.round(clip.duration);formats();tell('Finding a sharp frame…');
+ clip.controls=false;
+ for(let i=0;i<10;i++){
+ const seek=until('seeked');clip.currentTime=clip.duration*(i+.5)/10;await seek;refs.push(capture())
+ }
+ clipData=source;clipStatus();
+ drawFrames();const best=refs.reduce((a,b)=>a.score>b.score?a:b);pick(refs.indexOf(best));clip.currentTime=best.time;
+ if(pending&&images===originalViews)approve(pending,pendingProfile);
+ $('timing').textContent=clip.duration.toFixed(1)+'s · Sharpness pick at '+best.time.toFixed(2)+'s. Choose any frame to change the pose.';
+ tell('Video ready. Generate video uses the clip for motion. Switch to Image to recreate a single frame.')
+ }finally{clip.controls=true;importing=false}
+}
+$('manualPrompt').onchange=()=>show('autoFields',!$('manualPrompt').checked);
+function clipStatus(){
+ $('clipAction').textContent=clipData?'Replace video':'Upload video';
+ $('clipStatus').textContent=clipData?'Video attached · '+clip.duration.toFixed(1)+'s · Preview in Reference media':'Drop a clip here or choose a file · MP4 or MOV · 30s · 36 MB max'
+}
+async function chooseClip(files){
+ if(!files.length||importing)return;
+ if(files.length!==1||!/^video\/(mp4|quicktime)$/.test(files[0].type)||files[0].size>36*1024*1024)return tell('Choose one MP4 or MOV up to 36 MB.');
+ try{await loadMedia([...files])}catch(e){tell(e.message)}
+}
+$('uploadClip').onclick=()=>$('clipFile').click();
+$('clipFile').onchange=e=>{chooseClip(e.target.files);e.target.value=''};
+$('uploadClip').ondragover=e=>{e.preventDefault();$('uploadClip').classList.toggle('over',true)};
+$('uploadClip').ondragleave=()=>$('uploadClip').classList.toggle('over',false);
+$('uploadClip').ondrop=e=>{e.preventDefault();$('uploadClip').ondragleave();chooseClip(e.dataTransfer.files)};
+on('importUrl',()=>loadMedia());$('url').onkeydown=e=>{if(e.key==='Enter')$('importUrl').click()};
+on('drop',()=>$('files').click());$('drop').onkeydown=e=>{if(e.key==='Enter')$('files').click()};
+$('files').onchange=e=>{loadMedia(e.target.files).catch(e=>tell(e.message));e.target.value=''};
+$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length)loadMedia(e.dataTransfer.files).catch(e=>tell(e.message));else{$('url').value=e.dataTransfer.getData('text');$('importUrl').click()}};
+const kinds={motion:'Recreate motion',image:'Image to video',text:'Text to video',refs:'Reference photos',frames:'Start and end frames',edit:'Edit video',extend:'Extend video'};
+const kindOf=m=>m?.kind||'motion';
+const usesClip=k=>['motion','edit','extend'].includes(k);
+let stills=[];
+function setStills(sources){
+ stills=sources;
+ const root=$('photoStrip');root.replaceChildren();
+ for(const src of stills)el('img','',root).src=src;
+ show('clearVideoPhotos',!!stills.length);estimate()
+}
+$('videoPhotos').onchange=async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ if(files.length>10){tell('Select up to ten reference photos.');return}
+ try{setStills(await Promise.all(files.map(data)))}catch(e){tell(e.message)}
+};
+on('clearVideoPhotos',()=>{$('videoPhotos').value='';setStills([])});
+function formats(){
+ const m=models[value('vm')];if(!m)return;
+ for(const [id,options] of [['res',m.sizes],['ratio',m.ratios]]){
+ const old=value(id);$(id).replaceChildren(...options.map(x=>new Option(x,x)));
+ $(id).value=options.includes(old)?old:options.includes('720p')?'720p':options[0]
+ }
+ const kind=kindOf(m),d=$('duration');
+ d.parentElement.hidden=kind==='edit';$('ratio').parentElement.hidden=m.ratio===false;
+ if(kind!=='edit'){d.min=m.minDuration;d.max=m.maxDuration;d.value=Math.min(+d.max,Math.max(+d.min,+d.value))}
+ show('clipInput',usesClip(kind));show('guidedLabel',kind==='motion');
+ show('motionFields',kind==='motion');show('autoFields',!$('manualPrompt').checked);
+ show('videoStills',['image','refs','frames'].includes(kind));show('endLabel',kind==='frames');
+ const tip={motion:'Use an avatar and a clip to recreate motion.',image:'Animate one photo or the current avatar. No motion clip is sent.',text:'Only the video prompt is sent. Photos and clips are excluded.',refs:'Use up to '+Math.min(10,m.maxImages||1)+' photos or the current avatar. No motion clip is sent.',frames:'Animate from the starting photo or avatar to the end frame.',edit:'Edit the loaded clip at its original length. A selected avatar is included.',extend:'Continue the loaded clip. Seconds controls the extension length.'};
+ $('modelInfo').textContent=kinds[kind]+' · '+tip[kind]+(m.id?.endsWith('-test')?' Test endpoint. Availability may vary.':'');
+ estimate()
+}
+const textOnly=()=>value('im')==='siray55';
+const providers=()=>!textOnly()&&$('compare').checked?['siray','siray55edit']:[value('im')];
+const picks=()=>textOnly()?[null]:$('batch').checked?refs:[refs[selected]];
+function cost(ids,units){
+ const rates=ids.map(id=>localStorage.getItem('rate-'+id));
+ return rates.every(x=>x&&+x>0)?'~$'+(units*rates.reduce((a,x)=>a+Number(x),0)).toFixed(3):'Rate unknown · set rates in Settings'
+}
+function estimate(){
+ const ids=providers(),n=picks().length;
+ show('compareLabel',!textOnly());show('source',page!==3&&!(page===1&&textOnly()));
+ $('hint').textContent=textOnly()?'Text only. No reference photos or identity locks are sent.':'Image 1 sets identity. The selected photo or frame sets outfit, pose and scene.';
+ $('icost').textContent=n*ids.length+' image'+(n*ids.length===1?'':'s')+' · '+cost(ids,n);
+ const key=value('vm'),kind=kindOf(models?.[key]);
+ const who=kind==='text'?'Prompt only':!usesClip(kind)&&stills.length?'Uploaded photos':approved?'Approved image':images.length?'Primary avatar':usesClip(kind)?'Reference clip':'Select an image';
+ $('vcost').textContent=who+' · '+cost([key],kind==='edit'?clip.duration||0:+value('duration'))+(key.startsWith('wan')&&kind==='motion'&&clip.duration>15?' · Wan uses the first 14.8s of motion.':'')
+}
+for(const id of ['batch','compare','im','duration'])$(id).oninput=estimate;
+$('vm').onchange=formats;
+function artDirection(){
+ const style={anime:'2D anime with crisp ink contours and cel shading',cartoon:'2D cartoon with expressive shapes, clean outlines and flat colors',toon3:'stylized 3D cartoon with sculpted forms and soft lighting'}[value('art')];
+ return style?'Render in '+style+'. Preserve the character design, silhouette, proportions, markings and palette across poses. Keep all frames in this style.':''
+}
+function identity(){
+ return [value('traits'),value('hair')?'Hairstyle — '+value('hair'):'',locks().length?'Keep the avatar’s '+locks().join(', ')+' consistent.':''].filter(Boolean).join(' ')
+}
+const pause=()=>new Promise(r=>setTimeout(r,2200));
+const tracking=new Map(),pollers=new Map();
+on('queueLink',()=>go(5));
+function updateQueue(){
+ const pending=[...tracking.values()],local=pending.filter(j=>j.local).length;
+ show('queueLink',pending.length>0);
+ $('queueLink').textContent='Job queue · '+pending.length+' active'+(local?' · '+local+' waiting in this tab':'')+' →'
+}
+function jobList(path){
+ if(!pollers.has(path)){
+  const request=pause().then(()=>api(path)).finally(()=>pollers.delete(path));
+  pollers.set(path,request)
+ }
+ return pollers.get(path)
+}
+async function submit(path,body,release=()=>{}){
+ const requestId=crypto.randomUUID(),video=path==='video-jobs';
+ const entry={id:requestId,video,local:true,modelLabel:video?models[body.provider]?.label:'Image',action:body.action,createdAt:new Date().toISOString(),status:'queued',stage:'Submitting…'};
+ tracking.set(requestId,entry);updateQueue();
+ try{
+  // An already-open older server refuses overflow before creating a job.
+  // Hold those requests here until capacity opens. Never replay an ambiguous POST.
+  const first=()=>[...tracking.values()].find(j=>j.local&&j.video===video);
+  let waiting=first()!==entry;
+  for(;;){
+   if(waiting){
+    entry.stage='Waiting for capacity · keep this tab open';release();updateQueue();
+    const list=await jobList(path);
+    if(first()!==entry||list.filter(j=>j.status==='running').length>=(video?2:3))continue
+   }
+   try{
+    const accepted=await api(path,{...body,requestId});
+    entry.id=accepted.id;entry.local=false;entry.status=accepted.status||'running';
+    release();updateQueue();tell('Job added. You can generate another now.');
+    if(body.action==='render')await rememberRun(entry.id,path,body);
+    break
+   }catch(e){
+    if(e.status!==409||!(/^(Two video jobs|Three image jobs) are already running\./.test(e.message)))throw e;
+    waiting=true
+   }
+  }
+  for(;;){
+   const job=(await jobList(path)).find(x=>x.id===entry.id);
+   if(!job)throw Error('Check Gallery for the completed result.');
+   if(job.status==='error'){await forgetRun(entry.id);throw Error(job.error)}
+   if(job.status==='done')return await api(path+'/'+entry.id);
+   entry.status=job.status
+  }
+ }finally{tracking.delete(requestId);updateQueue()}
+}
+function needsVideoCopy(src,limit){
+ return src.startsWith('data:image/webp')||src.length>limit
+}
+async function videoCopy(src,limit){
+ if(!needsVideoCopy(src,limit))return src;
+ const bitmap=await createImageBitmap(blobOf(src));
+ try{
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  for(const edge of [2304,1792,1280,960,640]){
+   const scale=Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+   canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   const copy=canvas.toDataURL('image/jpeg',.94);
+   if(copy.length<=limit)return copy
+  }
+  throw Error('This reference is too large. Try a smaller image.')
+ }finally{bitmap.close()}
+}
+async function analyze(still){
+ const avatar=still?images[0]:approved||images[0];
+ if(importing||!avatar||!clipData||refs.length<10)throw Error('Load a clip and an avatar first.');
+ if(!confirm('Use OpenAI credits to analyze '+(still?'the selected frame':'ten sampled frames')+'?'))return;
+ const start=epoch,field=$(still?'direction':'review'),before=field.value;
+ const body=still?{action:'analyze-still',frame:refs[selected].image,time:refs[selected].time}:{action:'analyze',frames:refs.slice(0,10).map(({image,time})=>({image,time}))};
+ const notes=!still&&approved&&!approvalUsesProfile?'':identity().slice(0,2000);
+ const job=await submit('video-jobs',{...body,avatar:await videoCopy(avatar,13*1024*1024),notes});
+ if(epoch===start&&field.value===before){
+  field.value=job.prompt;
+  if(still)stillDraft=job.prompt;else reviewDraft=job.prompt
+ }
+ tell('Review complete. The prompt is available in Job Queue.')
+}
+on('describe',()=>analyze(true));on('analyze',()=>analyze(false));
+function download(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function approve(src,includeProfile=false){
+ epoch++;approvalUsesProfile=includeProfile&&images.length>0;
+ approved=src;$('approved').replaceChildren();el('img','',$('approved')).src=approved;
+ if(images.length){
+  const label=el('label','',$('approved')),toggle=el('input','',label);
+  toggle.type='checkbox';toggle.checked=approvalUsesProfile;
+  label.append(' Include '+(value('name')||'current avatar')+' notes and locks, plus extra views where supported');
+  toggle.onchange=()=>{approvalUsesProfile=toggle.checked;epoch++}
+ }
+ el('button','Use primary instead',$('approved'),()=>{resetApproval();estimate()});
+ estimate()
+}
+// Keep inputs separate from the editable form and from the public job list.
+// No session headers, credentials, output files or request IDs are saved here.
+let runDatabase;
+const savedRuns=new Set(),liveImages=new Set(),startingRuns=new Set();
+async function runStore(operation,...args){
+ if(!runDatabase)runDatabase=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('sauxi-reruns',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('inputs');
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error)
+ });
+ const db=await runDatabase;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('inputs',operation==='get'||operation==='getAllKeys'?'readonly':'readwrite');
+  const request=tx.objectStore('inputs')[operation](...args);
+  tx.oncomplete=()=>resolve(request.result);
+  tx.onabort=()=>reject(tx.error)
+ })
+}
+async function rememberRun(id,path,body){
+ if(typeof indexedDB==='undefined')return;
+ const {requestId,...inputs}=body;
+ try{await runStore('put',{path,body:inputs},id);savedRuns.add(id)}
+ catch{tell('Generation submitted. Browser storage could not save its rerun inputs.')}
+}
+async function forgetRun(id){
+ liveImages.delete(id);savedRuns.delete(id);
+ if(typeof indexedDB!=='undefined')await runStore('delete',id).catch(()=>tell('Could not remove local rerun inputs.'))
+}
+async function refreshRuns(){
+ try{for(const id of await runStore('getAllKeys'))savedRuns.add(id)}catch{}
+ const jobs=await api('jobs').catch(()=>[]);
+ liveImages.clear();
+ for(const job of jobs)if(job.imageReady&&job.model?.includes('seedream-'))liveImages.add(job.id)
+}
+async function originalRun(id){
+ const saved=await runStore('get',id).catch(()=>null);
+ if(saved)return saved;
+ if(!liveImages.has(id))throw Error('This result has no saved references. Use Reuse prompt and add the original media.');
+ const job=await api('jobs/'+id);
+ const provider=job.usedFallback?'siray':job.source?.provider;
+ if(!job.image||!['siray','siray55','siray55edit'].includes(provider))throw Error('Original image settings are unavailable.');
+ const bitmap=await createImageBitmap(blobOf(job.image));
+ const size=bitmap.width===bitmap.height?'1024x1024':bitmap.width>bitmap.height?'1536x1024':'1024x1536';
+ bitmap.close();
+ const body={...job.source,action:'render',provider,prompt:job.prompt,size};
+ await rememberRun(id,'jobs',body);
+ return {path:'jobs',body}
+}
+async function rerun(id){
+ if(startingRuns.has(id))return;
+ startingRuns.add(id);
+ try{
+  const {path,body}=await originalRun(id);
+  const video=path==='video-jobs';
+  const model=video?models[body.provider]?.label:{siray:'Seedream 5.0 Pro',siray55:'Seedream 5.5 text',siray55edit:'Seedream 5.5 image'}[body.provider];
+  if(!model||body.action!=='render')throw Error('The original model is unavailable.');
+  const settings=video?[body.duration===-1?'Original length':body.duration+'s',body.resolution,body.aspectRatio].join(' · '):body.size;
+  const label=model+' · '+settings+' · '+(body.duration===-1?'Original length':cost([body.provider],video?body.duration:1));
+  if(!confirm('Rerun with the original inputs? This uses Siray credits and keeps the first result.\n\n'+label+'\n\n'+[body.prompt,body.reviewNotes].filter(Boolean).join('\n')))return;
+  const job=await submit(path,body);
+  const blob=video?await api('video-file/'+job.id,null,true):blobOf(job.image);
+  const card=el('article','',$('outputs'));$('outputs').prepend(card);
+  el('h2','Rerun · '+model,card);
+  preview(card,job,blob,body.videoData||'',body.identity?.data||'');
+  if(page===4||page===5)await historyList();
+  tell('Rerun ready. Both versions are saved in Gallery.')
+ }finally{startingRuns.delete(id)}
+}
+function rerunButton(parent,id){
+ if(!savedRuns.has(id)&&!liveImages.has(id))return;
+ const button=el('button','↻  Rerun',parent,()=>rerun(id));
+ button.className='rerun';button.title='Generate another version with the original inputs'
+}
+function preview(parent,job,blob,sourceClip='',sourceAvatar='',showRerun=true){
+ const video=blob.type.startsWith('video');
+ const player=el(video?'video':'img','',parent);player.controls=true;player.src=URL.createObjectURL(blob);
+ el('button','Download',parent,()=>download(blob,'sauxi-'+job.id+'.'+blob.type.split('/')[1]));
+ if(video)el('button','Download with source audio',parent,async()=>{
+ const audio=sourceClip||clipData;
+ if(!audio)throw Error('Load the original clip in Recreate from URL first.');
+ if(!sourceClip&&!confirm('Use the audio from the clip currently loaded in Recreate from URL? Check that it matches this video.'))return;
+ download(await api('library/audio',{id:job.id,videoData:audio},true),'sauxi-audio.mp4')
+ });
+ else el('button','Approve for video',parent,async()=>{
+ approve(await data(blob),!!sourceAvatar&&sourceAvatar===images[0]);
+ await go(2);estimate();tell('Approved image selected. Review motion before generating.')
+ })
+ if(showRerun)rerunButton(parent,job.id)
+}
+generationButton('generate',async release=>{
+ if(importing)throw Error('Wait for the reference to finish loading.');
+ const ids=providers(),sources=picks(),text=textOnly();
+ if(text&&!value('direction'))throw Error('Enter a text prompt.');
+ if(!text&&(!images.length||!sources[0]))throw Error('Choose a profile and reference first.');
+ estimate();if(!confirm($('icost').textContent+'. Use Siray credits? Keep this tab open for the batch.'))return;
+ const common={action:'render',size:value('size'),mode:'recreate',checks:[],name:value('name'),traits:identity(),notes:'',prompt:text?[value('direction'),artDirection()].filter(Boolean).join(' '):[artDirection(),'Recreate Image 2 with the avatar from Image 1. Match pose, outfit, camera, light and background.',identity(),value('direction')].join(' ')};
+ const inputs=text?{}:{identity:{data:images[0]},identityExtras:images.slice(1).map(data=>({data}))};
+ const batch=el('div','',$('outputs'));batch.className='cards';batch.style.width='100%';$('outputs').prepend(batch);
+ const tasks=sources.flatMap((ref,index)=>ids.map(provider=>({ref,index,provider})));
+ let next=0,failed=false;
+ async function worker(){
+ while(next<tasks.length&&!failed){
+ const {ref,index,provider}=tasks[next++];
+ const card=el('article','',batch);el('h2','Photo '+(index+1)+' · '+(provider==='siray'?'5.0':'5.5'),card);
+ try{
+ const job=await submit('jobs',{...common,...inputs,provider,reference:ref?{data:ref.image}:undefined},release);
+ preview(card,job,blobOf(job.image),'',inputs.identity?.data)
+ }catch(e){el('p',e.message,card);failed=true}
+ }
+ }
+ await Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));
+ if(failed)throw Error('Check the image results before retrying. Any unsent photos were stopped.')
+ tell('Images ready below and in Gallery.')
+});
+function wardrobeFields(){
+ show('paletteLabel',value('wardrobe')==='color');
+ $('garments').placeholder=value('wardrobe')==='custom'?'Describe the replacement clothing':'e.g. Full-length leggings and a fitted top'
+}
+$('wardrobe').onchange=wardrobeFields;
+function motionPrompt(includeProfile){
+ const mode=value('wardrobe'),details=value('garments'),colors=value('palette');
+ const instructions=[
+  'Recreate the reference video shot for shot. Match movement, timing, body orientation, gestures, camera angle, framing and camera path. Keep the same person and clothing throughout.',
+  'Use the first image for character identity. Additional images reinforce identity only.',
+  includeProfile?identity():''
+ ];
+ if(mode==='custom'){
+  if(!details)throw Error('Describe the new outfit first.');
+  instructions.push('Change only the clothing to '+details+'.');
+ }else{
+  instructions.push('Match the exact outfit from '+(mode==='image'?'the first image':'the reference video')+'. Preserve every garment type, cut, fit, coverage, length and layering.'+(details?' Required garments — '+details+'.':''));
+  if(mode==='color'){
+   if(!colors)throw Error('Enter the clothing colors first.');
+   instructions.push('Change only fabric colors to '+colors+'. Preserve the original patterns and silhouette. Treat any theme solely as a color palette. Do not add prints, symbols, accessories or decorations.');
+  }else instructions.push('Preserve original clothing colors and patterns.');
+ }
+ if($('keepScene').checked)instructions.push('Keep the exact reference video location, background, lighting, furniture and props unchanged. Add no objects or scenery.');
+ instructions.push('Use the motion review for movement and timing. The outfit and background instructions above take priority over conflicting review details.');
+ return instructions.filter(Boolean).join(' ');
+}
+generationButton('render',async release=>{
+ const provider=value('vm'),model=models[provider],kind=kindOf(model),motion=kind==='motion';
+ if(importing)throw Error('Wait for the reference frames to finish loading.');
+ const sourceClip=usesClip(kind)?clipData:'';
+ if(usesClip(kind)&&!sourceClip)throw Error('Load a reference video first.');
+ const max=Math.min(10,model.maxImages??(provider.startsWith('wan')?10:1));
+ const manual=!usesClip(kind)&&kind!=='text'&&stills.length>0;
+ if(manual&&stills.length>max)throw Error('This model accepts up to '+max+' starting image(s).');
+ const avatar=kind==='text'?undefined:manual?stills[0]:approved||images[0];
+ if(!avatar&&!['text','edit','extend'].includes(kind))throw Error('Choose an avatar or starting image.');
+ const endFile=kind==='frames'?$('endFile').files[0]:null;
+ if(kind==='frames'&&!endFile)throw Error('Choose an end frame.');
+ const includeProfile=!manual&&(!approved||approvalUsesProfile);
+ const guided=motion&&!$('manualPrompt').checked;
+ const prompt=[value('directPrompt'),artDirection(),guided?motionPrompt(includeProfile):''].filter(Boolean).join('\n\n'),reviewNotes=motion?value('review'):'';
+ if(!guided&&!value('directPrompt'))throw Error('Write a video prompt for this model.');
+ if(prompt.length+reviewNotes.length>2500)throw Error('Shorten the video direction by '+(prompt.length+reviewNotes.length-2500)+' characters to fit the video prompt.');
+ const identityReferences=manual?stills.slice(1):includeProfile&&max>1?images.slice(approved?0:1).slice(0,max-1):[];
+ const duration=kind==='edit'?-1:+value('duration');
+ if(!Number.isInteger(duration)||duration<model.minDuration||duration>model.maxDuration)throw Error('Choose a supported duration.');
+ const views=avatar?[avatar,...identityReferences]:[];
+ estimate();if(!confirm(model.label+' · '+kinds[kind]+' · '+(duration===-1?'Original length':duration+'s')+' · '+$('vcost').textContent+'\n'+(views.length+Number(!!endFile))+' image(s) · '+(sourceClip?'1 clip':'No clip')+'\n\n'+prompt+(reviewNotes?'\n\nReview — '+reviewNotes:'')+'\n\nUse Siray credits?'))return;
+ const request={action:'render',provider,avatar,identityReferences,videoData:sourceClip||undefined,duration,resolution:value('res'),aspectRatio:value('ratio'),prompt,reviewNotes};
+ if(endFile)request.endImage=await videoCopy(await data(endFile),13*1024*1024);
+ const budget=57*1024*1024-sourceClip.length-(request.endImage?.length||0);
+ const limit=views.reduce((sum,x)=>sum+x.length,0)>budget?Math.floor(budget/views.length):13*1024*1024;
+ if(views.some(x=>needsVideoCopy(x,limit))){
+  tell('Preparing smaller copies of the image references…');
+  const copies=[];
+  for(const view of views)copies.push(await videoCopy(view,limit));
+  request.avatar=copies[0];request.identityReferences=copies.slice(1)
+ }
+ const job=await submit('video-jobs',request,release);
+ const card=el('article','',$('outputs'));$('outputs').prepend(card);preview(card,job,await api('video-file/'+job.id,null,true),sourceClip);tell('Video ready below and in Gallery.')
+});
+
+function blobOf(url){
+ const [head,s]=url.split(',');
+ return new Blob([Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))],{type:head.slice(5,head.indexOf(';'))})
+}
+function remove(kind,id,parent){
+ el('button','Delete',parent,async()=>{
+ if(!confirm('Delete this saved item from disk?'))return;
+ await api('library/remove',{kind,id});if(kind==='result')await forgetRun(id);releasePlayers(parent);parent.remove()
+ })
+}
+let refresh,observer;
+function releasePlayers(root){
+ for(const n of root.querySelectorAll('img,video')){
+  if(n.tagName==='VIDEO')n.pause();
+  URL.revokeObjectURL(n.src)
+ }
+}
+function clearGallery(){
+ observer?.disconnect();
+ const root=$('list');releasePlayers(root);root.replaceChildren()
+}
+function displayModel(item){
+ const match=Object.values(models).find(m=>m.id===item.model);
+ return match?.label||item.modelLabel||item.model?.split('/').pop().replace(/-/g,' ')||item.action
+}
+async function fillMedia(card,item){
+ const blob=await api('library/media/'+item.id,null,true);
+ if(page!==4||!card.isConnected)return;
+ const stage=card.querySelector('.stage');
+ stage.replaceChildren();
+ preview(stage,item,blob);
+ const player=stage.firstElementChild;
+ if(player.tagName==='VIDEO'){player.playsInline=true;player.preload='auto'}
+ else player.alt=displayModel(item);
+}
+async function historyList(){
+ clearTimeout(refresh);
+ const gallery=page===4,root=$('list');
+ if(gallery)await refreshRuns();
+ const items=gallery?await api('library/result'):[...await api('jobs'),...(await api('video-jobs')).map(x=>({...x,video:true})),...[...tracking.values()].filter(j=>j.local)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ if(page!==(gallery?4:5))return;
+ clearGallery();root.classList.toggle('gallery',gallery);
+ if(gallery)observer=new IntersectionObserver((entries,watcher)=>{
+  for(const entry of entries){
+   const card=entry.target;
+   if(!entry.isIntersecting){
+    card.querySelector('video')?.pause();continue
+   }
+   if(card.dataset.loading)continue;
+   card.dataset.loading='true';
+   fillMedia(card,items[Number(card.dataset.index)]).catch(e=>{
+    const stage=card.querySelector('.stage');stage.replaceChildren();
+    el('button','Retry preview',stage,()=>fillMedia(card,items[Number(card.dataset.index)]));tell(e.message)
+   })
+  }
+ },{rootMargin:'100px'});
+ if(!items.length)el('p',gallery?'Finished images and videos will appear here.':'No jobs in this session.',root);
+ for(const [index,item] of items.entries()){
+ const card=el('article','',root);
+ el('small',new Date(item.createdAt).toLocaleString(),card);el('h2',displayModel(item),card);
+ if(gallery){
+ card.dataset.index=index+'';
+ const stage=el('div','Loading preview…',card);stage.className='stage';observer.observe(card);
+ const details=el('details','',card);el('summary','Prompt',details);el('p',item.prompt,details);
+ el('button','Reuse prompt',card,async()=>{const video=item.type.startsWith('video');if(video){const key=Object.keys(models).find(k=>models[k].id===item.model);if(key){$('vm').value=key;formats()}}$(video?'directPrompt':'direction').value=item.prompt;await go(video?2:1)});
+ remove('result',item.id,card)
+ }else{
+ el('p',item.error||item.stage,card);
+ if(item.status==='done')rerunButton(card,item.id);
+ if(item.status==='done')el('button','Open',card,async()=>{
+ const job=await api((item.video?'video-jobs/':'jobs/')+item.id);
+ el('p',job.prompt,card);
+ if(job.image||job.videoReady)preview(card,job,job.image?blobOf(job.image):await api('video-file/'+item.id,null,true),'','',false)
+ })
+ }
+ }
+ if(!gallery&&items.some(i=>['running','queued'].includes(i.status)))refresh=setTimeout(()=>{if(page===5)historyList().catch(e=>tell(e.message))},4000)
+}
+async function templates(){
+ const root=$('templates');root.replaceChildren();
+ for(const item of [{name:'Dance',prompt:'Follow the steps beat for beat, matching turns, footwork and hand placement. Keep the full body in frame.'},{name:'Outfit',prompt:'Match garment texture, silhouette, layers, accessories and folds under the original lighting.'},...await api('library/preset')]){
+ const card=el('article','',root);el('h2',item.name,card);el('p',item.prompt,card);
+ for(const [id,label] of [['direction','Use for image'],['directPrompt','Use for video']])el('button',label,card,()=>{$(id).value=item.prompt;mode=id==='directPrompt'?'video':'image';return go(previous===0?0:id==='directPrompt'?2:1)});
+ if(item.id)remove('preset',item.id,card)
+ }
+}
+for(const [id,key] of [['presetVideo','directPrompt'],['presetImage','direction']])on(id,()=>{$('presetText').value=value(key);return go(6)});
+on('savePreset',async()=>{await api('library/preset',{name:value('presetName'),prompt:value('presetText')});await templates();tell('Preset saved.')});
+async function status(){
+ const s=await api('status');models=s.videoOptions;
+ $('keys').replaceChildren();
+ for(const [provider,connected] of [['Siray',s.sirayConnected],['OpenAI',s.connected]]){
+  const lamp=el('i','',$('keys'));lamp.className=connected?'lamp':'lamp off';
+  $('keys').append(provider)
+ }
+ $('keys').title='Siray '+(s.sirayConnected?'connected':'offline')+' · OpenAI '+(s.connected?'connected':'offline')+' · Open settings'
+ return s
+}
+async function init(){
+ drawWave();
+ $('title').textContent=pages[0];$('subtitle').textContent=subtitles[0];switchMode('image');
+ for(const event of ['dragenter','dragover','dragleave','drop'])$('drop').addEventListener(event,()=>$('drop').classList.toggle('over',event==='dragenter'||event==='dragover'));
+ try{
+  const draft=localStorage.getItem('sauxi-offline');
+  if(draft){
+   const box=el('article','Offline draft · saved on this device',$('source'));
+   el('p',draft,box);
+   for(const [label,id] of [['Use for image','direction'],['Use for video','directPrompt']])el('button',label,box,()=>{switchMode(id==='direction'?'image':'video');$(id).value=draft});
+   el('button','Discard draft',box,()=>{localStorage.removeItem('sauxi-offline');box.remove()})
+  }
+ }catch{}
+ await status();
+ for(const [kind,title] of Object.entries(kinds)){
+  const opts=Object.entries(models).filter(([,m])=>kindOf(m)===kind);
+  if(!opts.length)continue;
+  const group=el('optgroup','',$('vm'));group.label=title;
+  for(const [k,m] of opts){
+   const option=new Option(m.label,k);option.title=m.id;group.append(option)
+  }
+ }
+ $('vm').value='wan';$('ratio').append(new Option('9:16','9:16'));
+ formats();
+ for(const [label,suffix] of [['Siray','-siray'],['OpenAI','']]){
+ const row=el('div','',$('connections'));row.className='row';const key=el('input','',row);key.type='password';key.autocomplete='off';key.placeholder=label+' key';
+ for(const action of ['connect','disconnect'])el('button',action,row,async()=>{await api(action+suffix,action==='connect'?{key:key.value.trim()}:{});key.value='';await status();tell(label+' '+action+'ed.')})
+ }
+ for(const o of [...$('im').options,...$('vm').options]){
+ const input=el('input','',el('label',(o.parentElement.label?o.parentElement.label+' · ':'')+o.textContent,$('rates')));input.type='number';input.min=0;input.step=.001;input.placeholder='Unknown';input.value=localStorage.getItem('rate-'+o.value)||'';
+ input.onchange=()=>{localStorage.setItem('rate-'+o.value,input.value);estimate()}
+ }
+ if((await indexedDB.databases?.())?.some(x=>x.name==='avatar-studio-local')){
+ const db=await new Promise(resolve=>{const req=indexedDB.open('avatar-studio-local');req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null)});
+ if(db?.objectStoreNames.contains('data')){
+ const saved=await new Promise(resolve=>{const req=db.transaction('data').objectStore('data').get('workspace');req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null)});
+ legacy=(saved?.shelf||[]).map(a=>({name:a.name,traits:a.traits,images:[a.image,...a.identityExtras||[]].map(x=>x.data)}))
+ }
+ db?.close()
+ }
+ await avatars();await go(0);await refreshRuns();
+}
+init().catch(e=>tell(e.message))
+</script></html>
