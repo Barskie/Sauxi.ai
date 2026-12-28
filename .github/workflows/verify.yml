@@ -6,10 +6,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -20,3 +20,14 @@ jobs:
         env:
           SAUXI_API_ORIGIN: https://worker.example.invalid
       - run: docker build -t sauxi-worker .
+      - name: Verify startup with a root-owned Railway-style volume
+        run: |
+          sudo mkdir -p "$RUNNER_TEMP/worker-data"
+          export SAUXI_ACCESS_TOKEN="$(openssl rand -hex 32)"
+          docker run -d --name studio -p 127.0.0.1:8080:8080 \
+            -v "$RUNNER_TEMP/worker-data:/data" -e SAUXI_ACCESS_TOKEN \
+            -e RAILWAY_SERVICE_ID=test -e RAILWAY_VOLUME_MOUNT_PATH=/data \
+            -e SAUXI_WEB_ORIGIN=https://studio.example.invalid sauxi-worker
+          curl --retry 10 --retry-connrefused --fail http://127.0.0.1:8080/health
+          test "$(stat -c %u "$RUNNER_TEMP/worker-data")" = 1000
+          docker stop studio

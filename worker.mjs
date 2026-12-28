@@ -2,6 +2,8 @@ import {createStudio} from './server.mjs';
 import {timingSafeEqual} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {mkdir,mkdtemp,rmdir} from 'node:fs/promises';
+import {join} from 'node:path';
 
 export function createWorker({origin,secret,storage,...options}){
  if(!origin||new URL(origin).origin!==origin||!origin.startsWith('https://'))throw Error('Set SAUXI_WEB_ORIGIN to the exact HTTPS frontend origin without a trailing slash.');
@@ -23,6 +25,11 @@ export function createWorker({origin,secret,storage,...options}){
  return createStudio({...options,storage,authorize});
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const data=process.env.SAUXI_DATA_DIR;
+ if(process.env.RAILWAY_SERVICE_ID&&(!data||process.env.RAILWAY_VOLUME_MOUNT_PATH!==data))
+  throw Error('Attach a persistent Railway volume at SAUXI_DATA_DIR before starting Studio.');
  const server=createWorker({origin:process.env.SAUXI_WEB_ORIGIN,secret:process.env.SAUXI_ACCESS_TOKEN,storage:process.env.SAUXI_DATA_DIR});
+ await mkdir(data,{recursive:true});
+ await rmdir(await mkdtemp(join(data,'.storage-check-')));
  server.listen(Number(process.env.PORT||8080),process.env.SAUXI_BIND||'127.0.0.1',()=>console.log('Sauxi private API ready.'));
 }
