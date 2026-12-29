@@ -8,4 +8,5 @@
 !social-video.mjs
 !image-import.mjs
 !job-queue.mjs
+!hosted-queue.mjs
 !siray-video.json

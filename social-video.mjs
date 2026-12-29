@@ -22,6 +22,7 @@ function runExtractor(command,args){
     if(error){
       if(error.code==='ENOENT')return reject(fail('The link importer needs yt-dlp. Install it from the official yt-dlp project, then restart Sauxi.ai.',503));
       const detail=String(stderr||error.message).split('\n').filter(Boolean).slice(-2).join(' ').slice(0,300);
+      if(/No video formats found|Requested format is not available/i.test(detail))return reject(fail('No playable video was found. For a photo pin, use Recreate. For video, upload the original clip or try another public link.',422));
       if(/Unable to rename file|WinError 5|Access is denied/i.test(detail))return reject(fail('Windows blocked the temporary video download. Restart Sauxi.ai and retry the link.',502));
       return reject(fail('Could not import this public post. It may require a login, be unavailable, or be too long. '+detail,502));
     }

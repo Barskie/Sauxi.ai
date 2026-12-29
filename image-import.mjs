@@ -54,3 +54,33 @@ export async function importImageUrl(value,{fetcher=fetch,resolver=lookup,media=
   }
   throw fail('The image link redirected too many times.',502);
 }
+
+// Resolve public Pinterest photo pins separately from video extraction.
+// Never reinterpret a video poster or a login page as a successful import.
+export async function pinPhoto(value,{fetcher=fetch,resolver=lookup}={}){
+  let current=value;
+  for(let i=0;i<5;i++){
+    const url=await checkedUrl(current,resolver);
+    if(!/(^|\.)(pin\.it|pinterest\.com)$/i.test(url.hostname))return null;
+    const response=await fetcher(url.href,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+    if([301,302,303,307,308].includes(response.status)){
+      await response.body?.cancel();
+      const next=response.headers.get('location');
+      if(!next)return null;
+      current=new URL(next,url).href;continue;
+    }
+    if(!response.ok||!/^\/pin\/\d+/.test(url.pathname))return null;
+    const parts=[];let total=0;
+    for await(const part of response.body){
+      total+=part.length;if(total>5*1024*1024)return null;
+      parts.push(part);
+    }
+    const html=Buffer.concat(parts).toString('utf8');
+    if(!/"is_video"\s*:\s*false/.test(html)||/"is_video"\s*:\s*true|<meta[^>]+og:video/i.test(html))return null;
+    const tag=html.match(/<meta\b[^>]*(?:property|name)=["']og:image["'][^>]*>/i)?.[0];
+    const image=tag?.match(/\bcontent=["'](https:\/\/i\.pinimg\.com\/[^"'<>\s]+)["']/i)?.[1];
+    if(!image)return null;
+    return {...await importImageUrl(image.replaceAll('&amp;','&'),{fetcher,resolver}),pinPhoto:true};
+  }
+  return null;
+}

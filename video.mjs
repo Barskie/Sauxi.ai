@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {createQueue} from './job-queue.mjs';
+import {createQueue,pollRead} from './job-queue.mjs';
 import {execFile} from 'node:child_process';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -139,7 +139,7 @@ async function uploadWanReference(data,key,{provider,segmentStart=0}={}){
     return directHttps(uploaded);
   }finally{await rm(dir,{recursive:true,force:true}).catch(()=>{});}
 }
-export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5000,uploadVideo=uploadWanReference}={}){
+export function createVideoController({archive,hosted,fetcher=fetch,getKeys,pollDelay=5000,uploadVideo=uploadWanReference}={}){
   const jobs=new Map();
   const enqueue=createQueue(jobs,2,6);
   async function providerJson(url,options,key,provider){
@@ -195,7 +195,9 @@ export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5
     if(!job.prompt)throw fail('OpenAI returned no still-image prompt. Try another frame.',502);
   }
   async function runSiray(job,body,key){
+    if(!key)throw fail('Set the Siray key on the worker before starting jobs.');
     const selected=SIRAY_VIDEO_MODELS[body.provider];
+    if(!job.providerTaskId){
     let reference=body.videoUrl;
     if(body.videoData){
       job.stage='Uploading reference clip to Siray storage…';
@@ -217,18 +219,19 @@ export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5
     job.stage='Submitting references to Siray '+selected.label+'…';
     const submitted=await providerJson(WAN_BASE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sirayVideoPayload({...body,videoData:null,videoUrl:reference,endImageUrl},job.prompt))},key,selected.label);
     if(!submitted?.task_id)throw fail('Siray returned no video task ID. Check your account before retrying.',502);
-    job.providerTaskId=submitted.task_id;
-    for(let i=0;i<180;i++){
+    job.providerTaskId=submitted.task_id;job.checkpoint?.();
+    }
+    for(let i=0;i<(hosted?720:180);i++){
       await pause(pollDelay);
-      const task=await providerJson(WAN_BASE+'/'+encodeURIComponent(submitted.task_id),{method:'GET'},key,selected.label);
+      const task=await pollRead(job,()=>providerJson(WAN_BASE+'/'+encodeURIComponent(job.providerTaskId),{method:'GET'},key,selected.label),pollDelay);
       job.stage=selected.label+' · '+String(task?.progress||task?.status||'processing');
       if(task?.status==='FAILURE')throw fail(selected.label+': '+String(task.fail_reason||'Generation failed.').slice(0,400),502);
       if(task?.status==='SUCCESS'){
         const output=task.outputs?.[0];if(!output)throw fail(selected.label+' finished without a video URL.',502);
-        job.stage='Downloading '+selected.label+' video…';job.bytes=await downloadVideo(output);job.provider='Siray';job.model=selected.id;job.modelLabel=selected.label;return;
+        job.stage='Downloading '+selected.label+' video…';job.bytes=await pollRead(job,()=>downloadVideo(output),pollDelay);job.provider='Siray';job.model=selected.id;job.modelLabel=selected.label;return;
       }
     }
-    throw fail(selected.label+' is still processing. Check task '+submitted.task_id+' in your Siray account.',504);
+    throw fail(selected.label+' is still processing. Check task '+job.providerTaskId+' in your Siray account.',504);
   }
   async function run(job,body,keys){
     try{
@@ -241,6 +244,7 @@ export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5
       job.status='done';job.stage='Ready';
     }catch(error){job.status='error';job.stage='Stopped';job.error=error.message;}
   }
+  hosted?.register('video',jobs,async(job,body)=>{await run(job,body,getKeys());await archive(job)});
   function create(body){
     validateVideoJob(body);const keys=getKeys();
     if(body.requestId!==undefined){if(typeof body.requestId!=='string'||!/^[0-9a-f-]{36}$/i.test(body.requestId))throw fail('Invalid request ID.');const previous=[...jobs.values()].find(job=>job.requestId===body.requestId);if(previous)return {id:previous.id,reused:true};}
@@ -248,10 +252,11 @@ export function createVideoController({archive,fetcher=fetch,getKeys,pollDelay=5
     if(body.action==='render'&&!keys.siray)throw fail('Connect Siray before '+SIRAY_VIDEO_MODELS[body.provider].label+' generation.',401);
     const job={id:randomUUID(),requestId:body.requestId,status:'running',stage:'Starting…',action:body.action,requestedModel:body.provider||'',prompt:'',provider:'',model:body.action==='render'?'':analysisModel(body.analysisMode),usedFallback:false,createdAt:new Date().toISOString()};
     Object.defineProperty(job,'bytes',{value:null,writable:true,enumerable:false});
+    if(hosted&&body.action==='render')return hosted.add('video',job,body);
     return enqueue(job,()=>run(job,body,keys).then(()=>archive?.(job)));
   }
-  function get(id){const job=jobs.get(id);if(!job)throw fail('Video job not found.',404);return {...job,videoReady:!!job.bytes};}
-  function list(){return [...jobs.values()].reverse().map(({id,status,stage,action,requestedModel,provider,model,modelLabel,createdAt,error,bytes})=>({id,status,stage,action,requestedModel,provider,model,modelLabel,createdAt,error,videoReady:!!bytes}));}
+  function get(id){const job=jobs.get(id);if(!job)throw fail('Video job not found.',404);return {...job,videoReady:!!(job.bytes||job.archived)};}
+  function list(){return [...jobs.values()].reverse().map(({id,status,stage,action,requestedModel,provider,model,modelLabel,createdAt,error,bytes,archived,position})=>({id,status,stage,position,action,requestedModel,provider,model,modelLabel,createdAt,error,videoReady:!!(bytes||archived)}));}
   function file(id){const job=jobs.get(id);if(!job?.bytes)throw fail('Video is not ready.',404);return job.bytes;}
   return {create,get,list,file,models:Object.fromEntries(Object.entries(SIRAY_VIDEO_MODELS).map(([key,value])=>[key,value.id]))};
 }

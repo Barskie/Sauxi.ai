@@ -25,3 +25,15 @@ export function createQueue(jobs,limit,history){
     return {id:job.id,status:job.status};
   };
 }
+
+// Retry only reads of existing tasks or outputs. A generation POST is never replayed.
+export async function pollRead(job,read,delay=5000){
+ for(let attempt=0;;attempt++){
+  try{return await read()}
+  catch(error){
+   if(attempt>=5||/HTTP (400|401|403|404|422)\b/.test(error.message))throw error;
+   job.stage='Reconnecting to provider · '+(attempt+1)+'/5';
+   await new Promise(resolve=>setTimeout(resolve,Math.min(30000,delay*2**attempt)))
+  }
+ }
+}

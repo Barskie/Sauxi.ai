@@ -216,7 +216,7 @@ function generationButton(id,fn){
 }
 async function api(path,body,binary=false){
  const response=await fetch('/api/'+path,{headers:{'X-Studio-Token':studioToken,'Content-Type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});
- if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
+ if(!response.ok){const problem=await response.json().catch(()=>({}));throw Object.assign(Error(problem.error||'Server returned HTTP '+response.status+'. Check Job queue before resubmitting.'),{status:response.status})}
  return binary?response.blob():response.json()
 }
 const data=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read file'));reader.readAsDataURL(file)});
@@ -386,7 +386,8 @@ async function loadMedia(files){
  if(importing)return;importing=true;
  try{
  tell('Opening references…');
- const sources=files?await Promise.all([...files].map(data)):[(await api('import-media',{url:value('url')})).data];
+ const imported=files?null:await api('import-media',{url:value('url')});
+ const sources=files?await Promise.all([...files].map(data)):[imported.data];
  if(!sources.length)return;
  if(sources.length>1&&sources.some(x=>!x.startsWith('data:image')))throw Error('Use one clip or a batch of photos.');
  const pending=mode==='video'?approved:'',pendingProfile=approvalUsesProfile,originalViews=images;
@@ -403,7 +404,7 @@ async function loadMedia(files){
  }
  clearSource(Boolean(clipData));
  if(sources[0].startsWith('data:image')){
- refs=sources.map(image=>({image}));drawFrames();pick(0);if(page===2)await go(0);switchMode('image');tell('Choose a photo or generate the whole batch.');return
+ refs=sources.map(image=>({image}));drawFrames();pick(0);if(page===2)await go(0);switchMode('image');tell(imported?.pinPhoto?'Pinterest photo imported. This pin has no playable video. Choose a video pin or upload a clip for motion.':'Choose a photo or generate the whole batch.');return
  }
  if(page===1)await go(0);
  if(!usesClip(kind))$('vm').value='wan';
@@ -501,16 +502,50 @@ function identity(){
  return [value('traits'),value('hair')?'Hairstyle — '+value('hair'):'',locks().length?'Keep the avatar’s '+locks().join(', ')+' consistent.':''].filter(Boolean).join(' ')
 }
 const pause=()=>new Promise(r=>setTimeout(r,2200));
+let serialQueue=false;
 const tracking=new Map(),pollers=new Map();
+async function readJob(path,binary=false){
+ for(let attempt=0;;attempt++){
+  try{return await api(path,undefined,binary)}
+  catch(e){
+   if(e.status&&e.status<500&&e.status!==429)throw e;
+   if(attempt>=5)throw Error('Lost the connection. Check Job queue or Gallery after reconnecting. Your submission was not repeated.');
+   tell('Reconnecting to Job queue… Your job may still be running.');
+   await pause()
+  }
+ }
+}
+async function resumeQueue(){
+ for(const path of ['jobs','video-jobs']){
+  const pending=(await readJob(path)).filter(j=>['running','queued'].includes(j.status));
+  for(const j of pending){
+   if([...tracking.values()].some(x=>x.id===j.id))continue;
+   tracking.set(j.id,{...j,video:path==='video-jobs'});updateQueue();
+   void (async()=>{
+    try{for(;;){
+     const current=(await jobList(path)).find(x=>x.id===j.id);
+     if(!current||!['running','queued'].includes(current.status))break;
+     tracking.get(j.id).status=current.status;updateQueue()
+    }}catch(e){tell(e.message)}finally{tracking.delete(j.id);updateQueue()}
+   })()
+  }
+ }
+}
 on('queueLink',()=>go(5));
 function updateQueue(){
  const pending=[...tracking.values()],local=pending.filter(j=>j.local).length;
  show('queueLink',pending.length>0);
+ if(serialQueue){
+  const queued=pending.filter(j=>!j.local&&j.status==='queued').length;
+  $('queueLink').textContent='Job queue · '+(pending.length-local-queued)+' running · '+queued+' waiting'+(local?' · '+local+' uploading':'')+' →';
+  for(const [id,type] of [['generate','image'],['render','video']])$(id).lastChild.textContent=pending.length?'Add '+type+' to queue':'Generate '+type;
+  return
+ }
  $('queueLink').textContent='Job queue · '+pending.length+' active'+(local?' · '+local+' waiting in this tab':'')+' →'
 }
 function jobList(path){
  if(!pollers.has(path)){
-  const request=pause().then(()=>api(path)).finally(()=>pollers.delete(path));
+  const request=pause().then(()=>readJob(path)).finally(()=>pollers.delete(path));
   pollers.set(path,request)
  }
  return pollers.get(path)
@@ -528,12 +563,12 @@ async function submit(path,body,release=()=>{}){
    if(waiting){
     entry.stage='Waiting for capacity · keep this tab open';release();updateQueue();
     const list=await jobList(path);
-    if(first()!==entry||list.filter(j=>j.status==='running').length>=(video?2:3))continue
+    if(first()!==entry||!serialQueue&&list.filter(j=>j.status==='running').length>=(video?2:3))continue
    }
    try{
     const accepted=await api(path,{...body,requestId});
     entry.id=accepted.id;entry.local=false;entry.status=accepted.status||'running';
-    release();updateQueue();tell('Job added. You can generate another now.');
+    release();updateQueue();tell(accepted.position?'Saved in queue · position '+accepted.position+'. You can add another.':'Job accepted. You can add another now.');
     if(body.action==='render')await rememberRun(entry.id,path,body);
     break
    }catch(e){
@@ -543,10 +578,14 @@ async function submit(path,body,release=()=>{}){
   }
   for(;;){
    const job=(await jobList(path)).find(x=>x.id===entry.id);
-   if(!job)throw Error('Check Gallery for the completed result.');
+   if(!job){
+    const saved=(await readJob('library/result')).find(item=>item.id===entry.id);
+    if(saved)throw Error('Your result is saved in Gallery. Open it there.');
+    throw Error('Job status unavailable. Check Gallery and provider history before retrying.')
+   }
    if(job.status==='error'){await forgetRun(entry.id);throw Error(job.error)}
-   if(job.status==='done')return await api(path+'/'+entry.id);
-   entry.status=job.status
+   if(job.status==='done')return await readJob(path+'/'+entry.id);
+   entry.status=job.status;updateQueue()
   }
  }finally{tracking.delete(requestId);updateQueue()}
 }
@@ -631,7 +670,7 @@ async function refreshRuns(){
  try{for(const id of await runStore('getAllKeys'))savedRuns.add(id)}catch{}
  const jobs=await api('jobs').catch(()=>[]);
  liveImages.clear();
- for(const job of jobs)if(job.imageReady&&job.model?.includes('seedream-'))liveImages.add(job.id)
+ for(const job of jobs)if(job.hasSource!==false&&job.imageReady&&job.model?.includes('seedream-'))liveImages.add(job.id)
 }
 async function originalRun(id){
  const saved=await runStore('get',id).catch(()=>null);
@@ -658,8 +697,8 @@ async function rerun(id){
   const settings=video?[body.duration===-1?'Original length':body.duration+'s',body.resolution,body.aspectRatio].join(' · '):body.size;
   const label=model+' · '+settings+' · '+(body.duration===-1?'Original length':cost([body.provider],video?body.duration:1));
   if(!confirm('Rerun with the original inputs? This uses Siray credits and keeps the first result.\n\n'+label+'\n\n'+[body.prompt,body.reviewNotes].filter(Boolean).join('\n')))return;
-  const job=await submit(path,body);
-  const blob=video?await api('video-file/'+job.id,null,true):blobOf(job.image);
+  const job=await submit(path,body,()=>startingRuns.delete(id));
+  const blob=video?await readJob('video-file/'+job.id,true):blobOf(job.image);
   const card=el('article','',$('outputs'));$('outputs').prepend(card);
   el('h2','Rerun · '+model,card);
   preview(card,job,blob,body.videoData||'',body.identity?.data||'');
@@ -699,17 +738,23 @@ generationButton('generate',async release=>{
  const batch=el('div','',$('outputs'));batch.className='cards';batch.style.width='100%';$('outputs').prepend(batch);
  const tasks=sources.flatMap((ref,index)=>ids.map(provider=>({ref,index,provider})));
  let next=0,failed=false;
+ const pending=[];
  async function worker(){
  while(next<tasks.length&&!failed){
  const {ref,index,provider}=tasks[next++];
  const card=el('article','',batch);el('h2','Photo '+(index+1)+' · '+(provider==='siray'?'5.0':'5.5'),card);
- try{
- const job=await submit('jobs',{...common,...inputs,provider,reference:ref?{data:ref.image}:undefined},release);
- preview(card,job,blobOf(job.image),'',inputs.identity?.data)
- }catch(e){el('p',e.message,card);failed=true}
+ let signal;
+ const accepted=new Promise(resolve=>signal=resolve);
+ const result=submit('jobs',{...common,...inputs,provider,reference:ref?{data:ref.image}:undefined},()=>{release();signal()})
+  .then(job=>preview(card,job,blobOf(job.image),'',inputs.identity?.data))
+  .catch(e=>{el('p',e.message,card);failed=true}).finally(signal);
+ pending.push(result);
+ await (serialQueue?accepted:result)
  }
  }
- await Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));
+ await Promise.all(Array.from({length:serialQueue?1:Math.min(3,tasks.length)},worker));
+ if(serialQueue&&!failed)tell('Batch accepted. Follow progress in Job queue.');
+ await Promise.all(pending);
  if(failed)throw Error('Check the image results before retrying. Any unsent photos were stopped.')
  tell('Images ready below and in Gallery.')
 });
@@ -772,7 +817,7 @@ generationButton('render',async release=>{
   request.avatar=copies[0];request.identityReferences=copies.slice(1)
  }
  const job=await submit('video-jobs',request,release);
- const card=el('article','',$('outputs'));$('outputs').prepend(card);preview(card,job,await api('video-file/'+job.id,null,true),sourceClip);tell('Video ready below and in Gallery.')
+ const card=el('article','',$('outputs'));$('outputs').prepend(card);preview(card,job,await readJob('video-file/'+job.id,true),sourceClip);tell('Video ready below and in Gallery.')
 });
 
 function blobOf(url){
@@ -814,7 +859,7 @@ async function historyList(){
  clearTimeout(refresh);
  const gallery=page===4,root=$('list');
  if(gallery)await refreshRuns();
- const items=gallery?await api('library/result'):[...await api('jobs'),...(await api('video-jobs')).map(x=>({...x,video:true})),...[...tracking.values()].filter(j=>j.local)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ const items=gallery?await api('library/result'):[...await readJob('jobs'),...(await readJob('video-jobs')).map(x=>({...x,video:true})),...[...tracking.values()].filter(j=>j.local)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  if(page!==(gallery?4:5))return;
  clearGallery();root.classList.toggle('gallery',gallery);
  if(gallery)observer=new IntersectionObserver((entries,watcher)=>{
@@ -831,6 +876,13 @@ async function historyList(){
    })
   }
  },{rootMargin:'100px'});
+ if(!gallery&&serialQueue){
+  const rank=j=>j.status==='running'?0:j.status==='queued'?j.position||99:100;
+  items.sort((a,b)=>rank(a)-rank(b));
+  const info=el('article','',root);el('h2','One generation at a time',info);
+  el('p','Return to Create image or Create video to add another. Once accepted, jobs run in order even with your phone locked.',info);
+  el('button','Create image',info,()=>go(1));el('button','Create video',info,()=>go(2))
+ }
  if(!items.length)el('p',gallery?'Finished images and videos will appear here.':'No jobs in this session.',root);
  for(const [index,item] of items.entries()){
  const card=el('article','',root);
@@ -864,7 +916,7 @@ async function templates(){
 for(const [id,key] of [['presetVideo','directPrompt'],['presetImage','direction']])on(id,()=>{$('presetText').value=value(key);return go(6)});
 on('savePreset',async()=>{await api('library/preset',{name:value('presetName'),prompt:value('presetText')});await templates();tell('Preset saved.')});
 async function status(){
- const s=await api('status');models=s.videoOptions;
+ const s=await api('status');models=s.videoOptions;serialQueue=!!s.serialQueue;
  $('keys').replaceChildren();
  for(const [provider,connected] of [['Siray',s.sirayConnected],['OpenAI',s.connected]]){
   const lamp=el('i','',$('keys'));lamp.className=connected?'lamp':'lamp off';
@@ -913,7 +965,7 @@ async function init(){
  }
  db?.close()
  }
- await avatars();await go(0);await refreshRuns();
+ await avatars();await go(0);await refreshRuns();if(serialQueue)await resumeQueue();
 }
 init().catch(e=>tell(e.message))
 </script></html>
