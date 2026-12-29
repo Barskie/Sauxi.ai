@@ -35,7 +35,7 @@ export async function build(out,origin){
  console.log('Sauxi PWA built · '+version);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const origin=process.env.SAUXI_API_ORIGIN;
+ const origin=process.env.SAUXI_API_ORIGIN||(process.env.VERCEL_ENV==='preview'?'https://preview.invalid':undefined);
  if(!origin&&!process.env.VERCEL)console.warn('Local build only. Set SAUXI_API_ORIGIN before deployment.');
  await build(join(root,'web-dist'),origin||(process.env.VERCEL?undefined:'https://worker.example.invalid'))
 }

@@ -7,6 +7,13 @@
  const field=dialog.querySelector('input'),message=dialog.querySelector('p'),button=dialog.querySelector('button');
  dialog.oncancel=e=>e.preventDefault();
  dialog.showModal();
+ if(base==='https://preview.invalid'){
+  dialog.querySelector('h2').textContent='Sauxi.ai · Preview';
+  dialog.querySelector('label').remove();
+  button.remove();
+  message.textContent='This branch has no staging worker. Private media and generation are disabled. You can try the offline prompt pad.';
+  return
+ }
  dialog.querySelector('form').onsubmit=async e=>{
   e.preventDefault();
   if(button.disabled)return;
